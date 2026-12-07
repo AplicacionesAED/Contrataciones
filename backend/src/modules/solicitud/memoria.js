@@ -12,6 +12,7 @@ const sequelize = require('../../config/db');
 const Solicitud = require('./solicitud.model');
 const Memoria = require('./memoria.model');
 const { getRolesPorCodigo } = require('../../utils/permisos');
+const { puedeEditarSolicitud } = require('./solicitud.autorizacion');
 const { organizarArchivos } = require('./solicitud.archivos');
 
 const MAX_IMAGENES = 3;
@@ -32,7 +33,9 @@ const upsertMemoria = asyncHandler(async (req, res) => {
   // Resuelto por código, no por el string 'CONTRATOS' a secas (2026-09-18) --
   // ver utils/permisos.js#getRolesPorCodigo.
   const nombreContratos = (await getRolesPorCodigo()).CONTRATOS;
-  if (solicitud.solicitante_id !== Number(userId) && !userRoles.includes(nombreContratos) && !req.usuario.esAdmin) {
+  // 2026-12-07: también quien puede EDITAR la solicitud en este momento (puedeEditarSolicitud: hoy, el Residente
+  // Administrativo en su paso de revisión) -- podía abrir "Editar solicitud" pero al guardar esta parte recibía el 403.
+  if (solicitud.solicitante_id !== Number(userId) && !userRoles.includes(nombreContratos) && !(await puedeEditarSolicitud(solicitud, req.usuario))) {
     throw new ApiError(403, 'No tienes permiso para modificar la memoria de esta solicitud');
   }
 

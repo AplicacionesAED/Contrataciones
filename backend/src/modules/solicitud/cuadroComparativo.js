@@ -22,7 +22,7 @@ const CuadroComparativo = require('./cuadroComparativo.model');
 const CuadroComparativoProveedor = require('./cuadroComparativoProveedor.model');
 const CuadroComparativoItem = require('./cuadroComparativoItem.model');
 const { getRolesPorCodigo } = require('../../utils/permisos');
-const { accionQueMeToca } = require('./solicitud.autorizacion');
+const { accionQueMeToca, puedeEditarSolicitud } = require('./solicitud.autorizacion');
 
 const MAX_ANOTACION = 2000;
 
@@ -40,7 +40,9 @@ const upsertCuadroComparativo = asyncHandler(async (req, res) => {
   // Resuelto por código, no por el string 'CONTRATOS' a secas (2026-09-18) --
   // ver utils/permisos.js#getRolesPorCodigo.
   const nombreContratos = (await getRolesPorCodigo()).CONTRATOS;
-  if (solicitud.solicitante_id !== Number(userId) && !userRoles.includes(nombreContratos) && !req.usuario.esAdmin) {
+  // 2026-12-07: también quien puede EDITAR la solicitud en este momento (puedeEditarSolicitud: hoy, el Residente
+  // Administrativo en su paso de revisión) -- podía abrir "Editar solicitud" pero al guardar esta parte recibía el 403.
+  if (solicitud.solicitante_id !== Number(userId) && !userRoles.includes(nombreContratos) && !(await puedeEditarSolicitud(solicitud, req.usuario))) {
     throw new ApiError(403, 'No tienes permiso para modificar el cuadro comparativo de esta solicitud');
   }
 

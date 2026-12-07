@@ -13,6 +13,7 @@ const CronogramaContrato = require('./cronogramaContrato.model');
 const FaseCronograma = require('./faseCronograma.model');
 const ActividadCronograma = require('./actividadCronograma.model');
 const { getRolesPorCodigo } = require('../../utils/permisos');
+const { puedeEditarSolicitud } = require('./solicitud.autorizacion');
 
 function esFechaValida(s) {
   if (!s) return false;
@@ -33,7 +34,9 @@ const upsertCronograma = asyncHandler(async (req, res) => {
   const userId = req.usuario.id;
   const userRoles = req.usuario.roles ?? [];
   const nombreContratos = (await getRolesPorCodigo()).CONTRATOS;
-  if (solicitud.solicitante_id !== Number(userId) && !userRoles.includes(nombreContratos) && !req.usuario.esAdmin) {
+  // 2026-12-07: también quien puede EDITAR la solicitud en este momento (puedeEditarSolicitud: hoy, el Residente
+  // Administrativo en su paso de revisión) -- podía abrir "Editar solicitud" pero al guardar esta parte recibía el 403.
+  if (solicitud.solicitante_id !== Number(userId) && !userRoles.includes(nombreContratos) && !(await puedeEditarSolicitud(solicitud, req.usuario))) {
     throw new ApiError(403, 'No tienes permiso para modificar el cronograma de esta solicitud');
   }
 
