@@ -27,7 +27,7 @@ const MemoriaFila = require('./memoriaFila.model');
 const { getRolesAlcanceSolicitudes, resolverAlcanceSolicitudes, getRolesFuncionalidades, getRolesPorCodigo } = require('../../utils/permisos');
 const { generarConsecutivo } = require('./solicitud.consecutivo');
 const { nextNumeroOtrosi, pickMostRecentOtrosi } = require('./solicitud.otrosi');
-const { puedeGestionarSolicitud, getAccionesDisponibles, puedeEditarSolicitud, puedeEjecutarAccion, accionQueMeToca, resolverSlot, esDirectorObraDeSolicitud, idsUsuariosDelPaso, ACCION_PRINCIPAL_POR_ESTADO, SNAPSHOT_POR_SLOT, ESTADO_DESTINO } = require('./solicitud.autorizacion');
+const { puedeGestionarSolicitud, getAccionesDisponibles, puedeEditarSolicitud, puedeEjecutarAccion, accionQueMeToca, puedeDiligenciarConsecutivoOrden, resolverSlot, esDirectorObraDeSolicitud, idsUsuariosDelPaso, ACCION_PRINCIPAL_POR_ESTADO, SNAPSHOT_POR_SLOT, ESTADO_DESTINO } = require('./solicitud.autorizacion');
 const workflowService = require('../workflow/workflow.service');
 const notificacionService = require('../notificacion/notificacion.service');
 
@@ -137,6 +137,7 @@ function _enrichBase(s) {
     notaContratacion: d.nota_contratacion,
     necesitaRevision: d.necesita_revision,
     numeroContratoAdpro: d.numero_contrato_adpro,
+    consecutivoOrden: d.consecutivo_orden,
     importadoHistorico: d.importado_historico,
     numeroOtrosi: d.numero_otrosi,
     estado: d.estado,
@@ -494,6 +495,7 @@ async function getById(id, usuario) {
   // restringidos a su dueño). Misma fuente de verdad que usa update(), ver
   // solicitud.autorizacion.js#puedeEditarSolicitud.
   enriched.puedeEditar = await puedeEditarSolicitud(solicitud, usuario);
+  enriched.puedeDiligenciarConsecutivoOrden = await puedeDiligenciarConsecutivoOrden(solicitud, usuario);
   // Anotaciones del cuadro comparativo (2026-12-01): misma regla que cuadroComparativo.js#anotarItem.
   enriched.puedeAnotarCuadro = Boolean(usuario.esAdmin || (await accionQueMeToca(solicitud, usuario)));
 
@@ -828,6 +830,25 @@ async function update(id, body, usuario) {
   return getById(id, usuario);
 }
 
+// Consecutivo de la orden (2026-12-07): lo diligencian el Gerente o el revisor de Compras mientras la solicitud está en
+// "Compras y Contrataciones". No puede repetirse en otra solicitud. Texto vacío lo borra (y vuelve a bloquear la firma).
+const MAX_CONSECUTIVO_ORDEN = 60;
+async function setConsecutivoOrden(id, valor, usuario) {
+  const solicitud = await Solicitud.findByPk(id);
+  if (!solicitud) throw new ApiError(404, 'Solicitud no encontrada');
+  if (!(await puedeDiligenciarConsecutivoOrden(solicitud, usuario))) {
+    throw new ApiError(403, 'El consecutivo de la orden lo diligencian el Gerente o el revisor de Compras mientras la solicitud está en Compras y Contrataciones');
+  }
+  const texto = typeof valor === 'string' ? valor.trim() : '';
+  if (texto.length > MAX_CONSECUTIVO_ORDEN) throw new ApiError(400, `El consecutivo de la orden no puede superar ${MAX_CONSECUTIVO_ORDEN} caracteres`);
+  if (texto) {
+    const repetida = await Solicitud.findOne({ where: { consecutivo_orden: { [Op.iLike]: texto }, id: { [Op.ne]: solicitud.id } }, attributes: ['id', 'consecutivo'] });
+    if (repetida) throw new ApiError(409, `El consecutivo ${texto} ya está en la solicitud ${repetida.consecutivo}`);
+  }
+  await solicitud.update({ consecutivo_orden: texto || null });
+  return getById(id, usuario);
+}
+
 async function remove(id) {
   const solicitud = await Solicitud.findByPk(id, { include: [{ model: Solicitud, as: 'otrosis', attributes: ['id'] }] });
   if (!solicitud) throw new ApiError(404, 'Solicitud no encontrada');
@@ -860,4 +881,4 @@ async function remove(id) {
   });
 }
 
-module.exports = { list, getById, create, update, remove, CAMPO_DB, aCamposDb, usuarioTieneAlgunFrente, resolverResponsablesFrente, completarHistorico };
+module.exports = { list, getById, create, update, setConsecutivoOrden, remove, CAMPO_DB, aCamposDb, usuarioTieneAlgunFrente, resolverResponsablesFrente, completarHistorico };

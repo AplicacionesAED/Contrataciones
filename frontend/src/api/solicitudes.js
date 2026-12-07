@@ -30,6 +30,11 @@ export function cambiarEstado(id, accion, extra = {}) {
 // BORRADOR -- el equivalente a "Enviar", pero salta directo a COMPLETADA sin
 // pasar por la máquina de aprobaciones (nunca hay quién apruebe algo que ya
 // ocurrió). Ver SolicitudForm.jsx#esHistorico.
+// Consecutivo de la orden, diligenciado en Compras y Contrataciones (texto vacío = lo borra).
+export function setConsecutivoOrden(id, consecutivoOrden) {
+  return client.put(`/solicitudes/${id}/consecutivo-orden`, { consecutivoOrden });
+}
+
 export function completarHistorico(id) {
   return client.post(`/solicitudes/${id}/completar-historico`);
 }

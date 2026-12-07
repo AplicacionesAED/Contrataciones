@@ -37,14 +37,8 @@ const Usuario = require('../usuario/usuario.model');
 // ver la migración de esta fecha), así que esta acción nunca aplica a una
 // Indirecta en la práctica, sin necesitar ningún `if (categoria === ...)`
 // acá.
-// COMENTAR (2026-09-21, flujo propio de Directa -- la encargada de
-// Controles — Proyección necesita dejar un comentario, ej. motivo de
-// retraso, SIN cambiar el estado de la solicitud) -- acción de solo-nota:
-// el destino es el MISMO estado (no mueve nada, ver ESTADO_DESTINO) y el
-// comentario queda en el Historial de Seguimiento vía `nota`. Origen
-// acotado a EN_PROYECCION_CONTROLES a propósito -- un comentario es
-// contexto de la etapa en curso, no un mecanismo generalizable (mismo
-// criterio de alcance que el resto de la sección).
+// COMENTAR (2026-09-21 a 2026-12-07): Controles — Proyección podía dejar un comentario sin cambiar el estado. Se quitó
+// por pedido del usuario ("no debería poder comentar"); los comentarios ya hechos siguen en el historial.
 // APROBAR_RESIDENTE_ADMINISTRATIVO (2026-09-21, "doble paso del Residente
 // Administrativo" en Directa) -- entre la aprobación del Director de Obra y
 // la proyección de Controles entra un paso nuevo: la solicitud pasa a
@@ -59,7 +53,6 @@ const ESTADOS_ORIGEN_SIN_ANULAR = {
   APROBAR_DIRECTOR_TECNICO: ['PENDIENTE_DIRECTOR_TECNICO'],
   APROBAR_DIRECTOR: ['ENVIADA'],
   APROBAR_PROYECCION: ['EN_PROYECCION_CONTROLES'],
-  COMENTAR: ['EN_PROYECCION_CONTROLES'],
   APROBAR_RESIDENTE_ADMINISTRATIVO: ['PENDIENTE_RESIDENTE_ADMINISTRATIVO'],
   // DEVOLVER incluye PENDIENTE_RESIDENTE_ADMINISTRATIVO desde 2026-09-22
   // ("devolver en Directa"): el Residente Administrativo puede devolver
@@ -78,7 +71,7 @@ const ESTADOS_ORIGEN_SIN_ANULAR = {
   // se alcanza ahí -- igual que PENDIENTE_RESIDENTE_ADMINISTRATIVO.
   APROBAR_GERENTE_COMPRAS: ['PENDIENTE_GERENTE_COMPRAS'],
   // OK del revisor de Compras (2026-11-20) en el MISMO paso de la firma del Gerente de Compras. No es obligatorio ni cambia
-  // el estado (destino = el mismo estado, igual que COMENTAR): es un visto bueno que ve el Gerente. Si no está de acuerdo,
+  // el estado (destino = el mismo estado): es un visto bueno que ve el Gerente. Si no está de acuerdo,
   // el revisor devuelve (DEVOLVER) en vez de dar el OK.
   CONCEPTO_COMPRAS_OK: ['PENDIENTE_GERENTE_COMPRAS'],
   REENVIAR: ['DEVUELTA', 'EN_REVISION'],
@@ -100,9 +93,6 @@ const ESTADO_DESTINO = {
   // EN_TRAMITE_CONTRATOS -- ver solicitud.estado.js#desvios. INDIRECTA usa
   // este default sin cambios.
   APROBAR_PROYECCION: 'EN_TRAMITE_CONTRATOS',
-  // COMENTAR no transiciona: el destino es el mismo estado de origen, para
-  // que la solicitud quede exactamente donde estaba.
-  COMENTAR: 'EN_PROYECCION_CONTROLES',
   // APROBAR_RESIDENTE_ADMINISTRATIVO (doble paso Directa 2026-09-21): el
   // Residente Administrativo aprueba su paso y la solicitud CONTINÚA el
   // flujo Directa normal hacia proyección de Controles.
@@ -133,12 +123,6 @@ const ACCION_SLOT_FIJO = {
   APROBAR_DIRECTOR_TECNICO: 'director_tecnico',
   APROBAR_DIRECTOR: 'director_proyecto',
   APROBAR_PROYECCION: 'controles_proyeccion',
-  // COMENTAR usa el mismo slot que APROBAR_PROYECCION a propósito: quien
-  // puede aprobar la proyección es quien puede dejar comentarios en la
-  // etapa EN_PROYECCION_CONTROLES. El snapshot `responsable_controles_proyeccion_id`
-  // ya existe en SNAPSHOT_POR_SLOT, así que puedeEjecutarAccion lo cubre
-  // solo (un usuario asignado pasa directo, sin tocar AprobadorFrente).
-  COMENTAR: 'controles_proyeccion',
   // APROBAR_RESIDENTE_ADMINISTRATIVO (doble paso Directa 2026-09-21) -- usa
   // el MISMO slot que REGISTRAR_ADPRO/ANULAR: el Residente Administrativo
   // participa dos veces en el flujo Directa (ahora al aprobar este paso y al
@@ -482,8 +466,17 @@ async function accionQueMeToca(solicitud, usuario, funcionalidadesPorRol) {
   return null;
 }
 
+// ¿Puede este usuario diligenciar el consecutivo de la orden? (2026-12-07) -- solo mientras la solicitud está en
+// "Compras y Contrataciones", y lo hace cualquiera de los dos del paso: el Gerente de Compras (firma) o el revisor.
+async function puedeDiligenciarConsecutivoOrden(solicitud, usuario) {
+  if (solicitud.estado !== 'PENDIENTE_GERENTE_COMPRAS') return false;
+  if (usuario.esAdmin) return true;
+  return (await puedeEjecutarAccion(solicitud, usuario, 'APROBAR_GERENTE_COMPRAS')) || (await puedeEjecutarAccion(solicitud, usuario, 'CONCEPTO_COMPRAS_OK'));
+}
+
 module.exports = {
   ACCION_PRINCIPAL_POR_ESTADO,
+  puedeDiligenciarConsecutivoOrden,
   accionQueMeToca,
   SNAPSHOT_POR_SLOT,
   ESTADOS_ORIGEN,

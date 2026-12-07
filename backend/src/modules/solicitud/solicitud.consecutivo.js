@@ -1,6 +1,8 @@
 // Puerto literal de src/lib/utils.ts (abbreviate, normalizeFrenteName,
 // buildConsecutivo) + src/lib/consecutivo.ts (resolveConsecutivoAbbrs) de la
-// app Next.js original. Formato: SOL-{TIPO_ABREV}-{PROY_ABBR}-{FRENTE_NORMALIZED}-{NNN}.
+// app Next.js original. Formato: {TIPO_ABREV}-{PROY_ABBR}-{FRENTE_NORMALIZED}-{NNN} (Directa: con `D-` adelante).
+// Hasta 2026-12-07 llevaba además el prefijo `SOL-`; se quitó también de las solicitudes existentes (migración
+// 20261207130000).
 const sequelize = require('../../config/db');
 const Proyecto = require('../proyecto/proyecto.model');
 const Frente = require('../frente/frente.model');
@@ -42,14 +44,12 @@ function normalizeFrenteName(name) {
     .replace(/[^A-Z0-9]/g, '');
 }
 
-// Las indirectas mantienen el formato de siempre (compatibilidad total con
-// los consecutivos reales ya migrados); las directas llevan un segmento `D`
-// extra para distinguirse a simple vista.
+// Las directas llevan un segmento `D` adelante para distinguirse a simple vista; las indirectas no llevan prefijo.
 function buildConsecutivo(tipo, proyAbbr, frenAbbr, numero, categoria) {
   const abrev = TIPO_ABREV[tipo] ?? tipo;
   const num = String(numero).padStart(3, '0');
-  const prefix = categoria === 'DIRECTA' ? 'SOL-D' : 'SOL';
-  return `${prefix}-${abrev}-${proyAbbr}-${frenAbbr}-${num}`;
+  const prefix = categoria === 'DIRECTA' ? 'D-' : '';
+  return `${prefix}${abrev}-${proyAbbr}-${frenAbbr}-${num}`;
 }
 
 // Compartido por la creación normal, la de otrosí, y el import histórico --

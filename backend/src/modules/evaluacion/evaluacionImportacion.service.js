@@ -277,7 +277,8 @@ async function previsualizarHistorico(buffer) {
       tercero: resumenTercero(tercero),
       especialidad: resumenEspecialidad(especialidadPorTexto(f.especialidadTexto, especialidades)),
       frente: resumenFrente(frentePorTexto({ codigo: f.codigoObra, texto: f.frenteTexto, etapa: f.etapa }, frentes)),
-      solicitudId: f.contrato ? solicitudes.get(normalizarTexto(f.contrato)) ?? null : null,
+      // Los archivos anteriores al 2026-12-07 traen el consecutivo con el prefijo `SOL-`, que ya no existe.
+      solicitudId: f.contrato ? solicitudes.get(normalizarTexto(String(f.contrato).replace(/^\s*SOL-/i, ''))) ?? null : null,
       evaluaciones: [f.ei !== null ? 'EI' : null, f.es !== null ? 'ES' : null, f.ef !== null ? 'EF' : null].filter(Boolean),
       avisos: [
         !tercero ? 'Sin tercero en Contratación: no se importa' : null,

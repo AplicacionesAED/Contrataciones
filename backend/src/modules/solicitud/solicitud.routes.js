@@ -24,6 +24,7 @@ router.get('/', requireAuth, controller.list);
 router.post('/', requireAuth, validate(createSchema, 'body'), controller.create);
 router.get('/:id', requireAuth, controller.getById);
 router.patch('/:id', requireAuth, validate(updateSchema, 'body'), controller.update);
+router.put('/:id/consecutivo-orden', requireAuth, controller.setConsecutivoOrden);
 router.post('/:id/completar-historico', requireAuth, controller.completarHistorico);
 router.delete('/:id', requireAuth, controller.remove);
 router.post('/:id/estado', requireAuth, validate(estadoSchema, 'body'), estado.cambiarEstado);

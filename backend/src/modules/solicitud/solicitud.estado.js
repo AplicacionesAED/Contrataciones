@@ -201,25 +201,18 @@ const cambiarEstado = asyncHandler(async (req, res) => {
     if (!nota || nota.trim() === '') throw new ApiError(400, 'Se requiere un motivo para anular la solicitud');
   }
 
-  // COMENTAR (2026-09-21, flujo propio de Directa) -- la encargada de
-  // Controles — Proyección deja un comentario (ej. motivo de retraso) sin
-  // mover el estado: el destino ES el mismo estado (ESTADO_DESTINO.arriba)
-  // y el comentario queda en el historial vía `nota` (el
-  // HistorialSolicitud.create de más abajo corre para todas las acciones, sin
-  // condicionar por acción). A diferencia de DEVOLVER/REVISAR/ANULAR NO se
-  // escribe `nota_contratacion` -- ese campo se renderiza como banner de
-  // error en el detalle, y un comentario de seguimiento no señala un
-  // problema, es contexto.
-  if (accion === 'COMENTAR') {
-    if (!nota || nota.trim() === '') throw new ApiError(400, 'Se requiere un comentario');
-  }
-
   // "Contratos elaboración de orden debe ser un check" -- pedido explícito
   // del usuario, 2026-09-18: en Directa este paso deja de exigir un anexo
   // adjunto (solo Indirecta sigue exigiéndolo, comportamiento sin cambios).
   if (accion === 'AVANZAR_CONTRATOS' && solicitud.categoria === 'INDIRECTA') {
     const anexos = solicitud.archivos_anexos ?? [];
     if (anexos.length === 0) throw new ApiError(400, 'Debe adjuntar al menos un documento en Anexos de la solicitud antes de continuar');
+  }
+
+  // El consecutivo de la orden se diligencia en este mismo paso (PUT /solicitudes/:id/consecutivo-orden) y es obligatorio
+  // para seguir (2026-12-07): es el "OC #" que sale en el PDF de la orden de servicio.
+  if (accion === 'APROBAR_GERENTE_COMPRAS' && !String(solicitud.consecutivo_orden ?? '').trim()) {
+    throw new ApiError(400, 'Falta diligenciar el consecutivo de la orden antes de firmar.');
   }
 
   if (accion === 'REGISTRAR_ADPRO') {
@@ -414,10 +407,6 @@ const cambiarEstado = asyncHandler(async (req, res) => {
 
     if (accion === 'ANULAR' && nota) {
       await notificacionService.notificarAnulada(numId, solicitud.consecutivo, solicitud.solicitante_id, nota);
-    }
-
-    if (accion === 'COMENTAR' && nota) {
-      await notificacionService.notificarComentario(numId, solicitud.consecutivo, solicitud.solicitante_id, nota);
     }
 
     // Directa (2026-11-05): tras Controles — Proyección la solicitud va directo a "Compras y Contrataciones" (desvío de

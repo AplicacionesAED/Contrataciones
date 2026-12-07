@@ -40,6 +40,8 @@ const create = asyncHandler(async (req, res) => {
 
 const update = asyncHandler(async (req, res) => ok(res, await service.update(req.params.id, req.body, req.usuario)));
 
+const setConsecutivoOrden = asyncHandler(async (req, res) => ok(res, await service.setConsecutivoOrden(req.params.id, req.body?.consecutivoOrden, req.usuario)));
+
 const completarHistorico = asyncHandler(async (req, res) => ok(res, await service.completarHistorico(req.params.id, req.usuario)));
 
 const remove = asyncHandler(async (req, res) => {
@@ -48,4 +50,4 @@ const remove = asyncHandler(async (req, res) => {
   noContent(res);
 });
 
-module.exports = { list, getById, create, update, remove, completarHistorico };
+module.exports = { list, getById, create, update, setConsecutivoOrden, remove, completarHistorico };

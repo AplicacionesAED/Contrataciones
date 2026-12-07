@@ -438,6 +438,12 @@ export function SolicitudDetallePage() {
                     <dd>{solicitud.etapasUnicas.map((e) => `Etapa ${e}`).join(', ')}</dd>
                   </div>
                 )}
+                {solicitud.consecutivoOrden && (
+                  <div>
+                    <dt>Consecutivo de la orden</dt>
+                    <dd className={d.mono}>{solicitud.consecutivoOrden}</dd>
+                  </div>
+                )}
                 {solicitud.numeroContratoAdpro && (
                   <div>
                     <dt>Número Adpro</dt>

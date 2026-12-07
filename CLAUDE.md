@@ -84,8 +84,13 @@ migración; **no** va en producción.
 
 - Una sola `Solicitud` con `categoria` (`'DIRECTA'|'INDIRECTA'`, indexada, no parcheable tras crearse) y `tipo`
   (`CONTRATO`, `ORDEN_SERVICIO`, `OTROSI_TIEMPO`, `OTROSI_TIEMPO_CANTIDAD`). Un otrosí hereda siempre la categoría del padre.
-- **Consecutivo**: INDIRECTA `SOL-{TIPO}-{PROY}-{FRENTE}-{NNN}` (formato histórico, no tocar); DIRECTA `SOL-D-{TIPO}-{PROY}-{FRENTE}-{NNN}`
-  con contador propio (`DIRECTA-...`). Se genera con `INSERT ... ON CONFLICT DO UPDATE` atómico (`solicitud.consecutivo.js`).
+- **Consecutivo**: INDIRECTA `{TIPO}-{PROY}-{FRENTE}-{NNN}`; DIRECTA `D-{TIPO}-{PROY}-{FRENTE}-{NNN}` con contador propio
+  (`DIRECTA-...`). Desde 2026-12-07 ya no lleva el prefijo `SOL-` (la migración `20261207130000` lo quitó de las existentes;
+  las carpetas de Drive se renombran con `scripts/renombrarCarpetasSinSol.js`). Se genera con `INSERT ... ON CONFLICT DO
+  UPDATE` atómico (`solicitud.consecutivo.js`).
+- **Consecutivo de la orden** (`consecutivo_orden`, solo Directa): lo diligencia a mano el Gerente o el revisor de Compras en
+  `PENDIENTE_GERENTE_COMPRAS` (`PUT /solicitudes/:id/consecutivo-orden`), es obligatorio para `APROBAR_GERENTE_COMPRAS`, no se
+  puede repetir y es el "OC #" del PDF de la orden. En la app la solicitud se sigue identificando con `consecutivo`.
 - **Autorización de acciones** (`solicitud.autorizacion.js`, única fuente de verdad, usada por `solicitud.estado.js` y
   `getById`): se resuelve contra `AprobadorFrente` (6 columnas JSONB `{usuarios:[ids], roles:[nombres]}`: `director_proyecto`,
   `contratos_tramite`, `contratos_minuta`, `director_controles`, `director_tecnico`, `controles_adpro`, más los slots de
@@ -102,8 +107,8 @@ migración; **no** va en producción.
     elaboración de orden → firma del Gerente de Compras (`PENDIENTE_GERENTE_COMPRAS`, desvío de `AVANZAR_CONTRATOS`) → N° Adpro → aprobación final → COMPLETADA. Sin Director Técnico.
   - `DEVOLVER` desde Proyección o Trámite en Directa vuelve a PENDIENTE_RESIDENTE_ADMINISTRATIVO; desde los demás pasos a
     DEVUELTA. `REVISAR` (nota obligatoria) y `ANULAR` (motivo obligatorio, desde cualquier estado enviado salvo COMPLETADA;
-    estado terminal ANULADA, slot `controles_adpro`). `COMENTAR` (solo en EN_PROYECCION_CONTROLES, no cambia estado, nota
-    obligatoria, va al historial).
+    estado terminal ANULADA, slot `controles_adpro`). `COMENTAR` (comentario de Controles — Proyección) se quitó el
+    2026-12-07; quedan sus entradas en el historial.
   - Notificaciones: best-effort fuera de la transacción (`notificacion.service.js`); un fallo nunca tumba la transición.
 - **Tipos de contrato** (`tipo_contrato`, STRING(40)): DIRECTA → `TODO_COSTO`, `SUMINISTRO_MATERIALES`, `MANO_OBRA`,
   `SERVICIOS`, `TRANSPORTE`, `ALQUILER`; INDIRECTA → `OTROS_SERVICIOS`, `DISENO`. Validado en `ENVIAR`
@@ -222,7 +227,7 @@ migración; **no** va en producción.
   `CORS_ORIGIN=https://portal.aed-it.com`, `JWT_SECRET` propio (nunca reciclar el de la app vieja), `DATABASE_URL` interna de
   Coolify.
 - **Pendiente del usuario**: registrar el `AZURE_REDIRECT_URI` de producción en Azure; recuperar los 2 archivos perdidos de
-  `SOL-ODS-BK-KALIZA1-001`; tras migrar a Drive, `UPLOADS_DIR` ya no hace falta.
+  `ODS-BK-KALIZA1-001`; tras migrar a Drive, `UPLOADS_DIR` ya no hace falta.
 - Datos: la base real es `solicitudes_indirectos_v2`; las solicitudes de la app vieja se cargaron con
   `scripts/importarDatosLegado.js` (corte único, **destructivo**) y `scripts/rehacerBaseProduccion.js` (una sola vez contra la
   base nueva). No volver a correrlos.

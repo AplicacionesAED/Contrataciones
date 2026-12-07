@@ -112,7 +112,7 @@ export function ProyectosPage() {
       <div className={p.listaCabeza}>
         <div className={`${p.headerText} ${a.cabeceraTexto}`}>
           <h2 className={a.seccionTitulo}>Proyectos</h2>
-          <span className={a.seccionAyuda}>El código va en el consecutivo de cada solicitud (SOL-ODS-BK-…). Un proyecto no se borra: se desactiva.</span>
+          <span className={a.seccionAyuda}>El código va en el consecutivo de cada solicitud (ODS-BK-…). Un proyecto no se borra: se desactiva.</span>
         </div>
         {!creando && (
           <Button variant="primary" onClick={() => setCreando(true)}>

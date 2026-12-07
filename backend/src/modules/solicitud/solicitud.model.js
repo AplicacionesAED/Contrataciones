@@ -93,6 +93,9 @@ const Solicitud = sequelize.define(
     nota_contratacion: { type: DataTypes.TEXT, allowNull: true },
     necesita_revision: { type: DataTypes.BOOLEAN, allowNull: false, defaultValue: false },
     numero_contrato_adpro: { type: DataTypes.STRING(100), allowNull: true },
+    // Consecutivo de la orden, diligenciado a mano en Compras y Contrataciones (2026-12-07): obligatorio para firmar y
+    // es el "OC #" del PDF. No reemplaza a `consecutivo`, que sigue identificando la solicitud en la app.
+    consecutivo_orden: { type: DataTypes.STRING(60), allowNull: true },
 
     importado_historico: { type: DataTypes.BOOLEAN, allowNull: false, defaultValue: false },
     numero_otrosi: { type: DataTypes.INTEGER, allowNull: true },

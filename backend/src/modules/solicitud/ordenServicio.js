@@ -277,7 +277,9 @@ const generarOrdenServicio = asyncHandler(async (req, res) => {
   strokeRect(doc, rx, ry, 55, ROW_H);
   cellText(doc, 'OC #', rx, ry, 55, { size: 7, bold: true });
   strokeRect(doc, rx + 55, ry, buyerRightW - 55, ROW_H);
-  cellText(doc, solicitud.consecutivo, rx + 55, ry, buyerRightW - 55, { size: 6.5 });
+  // "OC #" = el consecutivo de la orden que diligencia Compras y Contrataciones (2026-12-07). Mientras no lo hayan
+  // diligenciado (el PDF se puede generar antes de ese paso) se muestra el consecutivo de la solicitud.
+  cellText(doc, solicitud.consecutivo_orden || solicitud.consecutivo, rx + 55, ry, buyerRightW - 55, { size: 6.5 });
   ry += ROW_H;
 
   y = Math.max(by, ry) + 8;

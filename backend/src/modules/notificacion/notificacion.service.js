@@ -154,14 +154,6 @@ async function marcarTodasLeidas(usuarioId) {
   await Notificacion.update({ leida: true }, { where: { usuario_id: usuarioId, leida: false } });
 }
 
-// COMENTAR (2026-09-21, flujo propio de Directa) -- un comentario de
-// Controles — Proyección sin cambio de estado (ej. motivo de retraso); se
-// le avisa al solicitante igual que con las notas de
-// DEVOLVER/REVISAR/ANULAR.
-async function notificarComentario(solicitudId, consecutivo, solicitanteId, nota) {
-  await crearNotificacion(solicitanteId, 'Nuevo comentario en la solicitud', `La solicitud ${consecutivo} tiene un comentario nuevo. Comentario: ${nota}`, `/solicitudes/${solicitudId}`);
-}
-
 module.exports = {
   crearNotificacion,
   notificarNuevaSolicitud,
@@ -178,7 +170,6 @@ module.exports = {
   notificarPendienteGerenteCompras,
   notificarRevisionCompras,
   notificarCompletada,
-  notificarComentario,
   listar,
   contarNoLeidas,
   marcarLeida,

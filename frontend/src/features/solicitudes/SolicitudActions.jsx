@@ -7,7 +7,7 @@
 import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Link2, ExternalLink } from 'lucide-react';
-import { updateSolicitud, removeSolicitud, cambiarEstado } from '../../api/solicitudes.js';
+import { updateSolicitud, removeSolicitud, cambiarEstado, setConsecutivoOrden } from '../../api/solicitudes.js';
 import { categoriaSlug, formatCurrency } from '../../utils/solicitudes.js';
 import { Button } from '../../components/ui/Button.jsx';
 import { Modal } from '../../components/ui/Modal.jsx';
@@ -32,6 +32,7 @@ export function SolicitudActions({ solicitud, usuario, onChange, claseEnLinea })
   const [nota, setNota] = useState('');
   const [contratosOpcion, setContratosOpcion] = useState('OK');
   const [adproNum, setAdproNum] = useState('');
+  const [consecutivoOrden, setConsecutivoOrdenTexto] = useState('');
   const [nombreAnexo, setNombreAnexo] = useState('');
   const [urlAnexo, setUrlAnexo] = useState('');
 
@@ -78,9 +79,6 @@ export function SolicitudActions({ solicitud, usuario, onChange, claseEnLinea })
   // redirige el destino a ese mismo estado cuando se devuelve desde
   // EN_PROYECCION_CONTROLES o EN_TRAMITE_CONTRATOS (solo Directa).
   const canDevolverResidenteAdministrativo = estado === 'PENDIENTE_RESIDENTE_ADMINISTRATIVO' && puede('DEVOLVER');
-  // COMENTAR (2026-09-21): comentar la proyección sin aprobarla ni devolverla
-  // -- solo agrega una fila al historial con la `nota`, no cambia el estado.
-  const canComentarProyeccion = estado === 'EN_PROYECCION_CONTROLES' && puede('COMENTAR');
   const canContratosAction = (estado === 'APROBADA_DIRECTOR' || estado === 'EN_TRAMITE_CONTRATOS') && (puede('TRAMITAR_OK') || puede('REVISAR'));
   // "Contratos elaboración de orden debe ser un check" -- en Directa este
   // paso ya no exige un anexo adjunto (solo Indirecta lo sigue exigiendo,
@@ -99,6 +97,10 @@ export function SolicitudActions({ solicitud, usuario, onChange, claseEnLinea })
   const canDevolverGerenteCompras = estado === 'PENDIENTE_GERENTE_COMPRAS' && puede('DEVOLVER');
   // OK del revisor de Compras (2026-11-20): en el mismo paso, solo informativo. Si no está de acuerdo devuelve (botón Devolver).
   const canConceptoCompras = estado === 'PENDIENTE_GERENTE_COMPRAS' && puede('CONCEPTO_COMPRAS_OK');
+  // Consecutivo de la orden (2026-12-07): lo diligencia el Gerente o el revisor de Compras en este paso y es obligatorio
+  // para firmar. El backend decide quién puede (`puedeDiligenciarConsecutivoOrden`) y vuelve a exigirlo al firmar.
+  const canConsecutivoOrden = Boolean(solicitud.puedeDiligenciarConsecutivoOrden);
+  const faltaConsecutivoOrden = !solicitud.consecutivoOrden;
   const canReenviar = (estado === 'DEVUELTA' || estado === 'EN_REVISION') && puede('REENVIAR');
   // 2026-09-21: el backend expone `solicitud.puedeEditar` (misma lógica que
   // `accionesDisponibles` -- una sola fuente de verdad: el backend calcula,
@@ -116,7 +118,7 @@ export function SolicitudActions({ solicitud, usuario, onChange, claseEnLinea })
   // desde el backend, alcanza con `puede('ANULAR')` sin duplicar la regla acá.
   const canAnular = puede('ANULAR');
 
-  const hasAnyAction = canEnviar || canAprobarDirectorTecnico || canDevolverTecnico || canAprobarDirector || canDevolver || canAprobarResidenteAdministrativo || canDevolverResidenteAdministrativo || canAprobarProyeccion || canDevolverProyeccion || canComentarProyeccion || canContratosAction || showAnexosUpload || canAvanzarContratos || canRegistrarAdpro || canAprobarFinal || canAprobarGerenteCompras || canDevolverGerenteCompras || canConceptoCompras || canReenviar || canEdit || canAnular || isAdmin;
+  const hasAnyAction = canEnviar || canAprobarDirectorTecnico || canDevolverTecnico || canAprobarDirector || canDevolver || canAprobarResidenteAdministrativo || canDevolverResidenteAdministrativo || canAprobarProyeccion || canDevolverProyeccion || canContratosAction || showAnexosUpload || canAvanzarContratos || canRegistrarAdpro || canAprobarFinal || canAprobarGerenteCompras || canDevolverGerenteCompras || canConceptoCompras || canConsecutivoOrden || canReenviar || canEdit || canAnular || isAdmin;
 
   if (!hasAnyAction) return null;
 
@@ -151,7 +153,23 @@ export function SolicitudActions({ solicitud, usuario, onChange, claseEnLinea })
     setNota('');
     setContratosOpcion('OK');
     setAdproNum('');
+    setConsecutivoOrdenTexto(solicitud.consecutivoOrden ?? '');
     setError(null);
+  }
+
+  async function guardarConsecutivoOrden() {
+    if (!consecutivoOrden.trim()) return setError('El consecutivo de la orden es obligatorio');
+    setLoading(true);
+    setError(null);
+    try {
+      await setConsecutivoOrden(solicitud.id, consecutivoOrden.trim());
+      setLoading(false);
+      setModalType(null);
+      onChange();
+    } catch (err) {
+      setError(err.message);
+      setLoading(false);
+    }
   }
 
   function cerrarModal() {
@@ -178,12 +196,9 @@ export function SolicitudActions({ solicitud, usuario, onChange, claseEnLinea })
       if (!adproNum.trim()) return setError('El número de contrato Adpro es obligatorio');
       return ejecutar('REGISTRAR_ADPRO', { numeroContratoAdpro: adproNum });
     }
-    if (modalType === 'comentar_proyeccion') {
-      if (!nota.trim()) return setError('El comentario es obligatorio');
-      return ejecutar('COMENTAR', { nota });
-    }
     if (modalType === 'aprobar_final') return ejecutar('APROBAR_FINAL');
     if (modalType === 'aprobar_gerente_compras') return ejecutar('APROBAR_GERENTE_COMPRAS');
+    if (modalType === 'consecutivo_orden') return guardarConsecutivoOrden();
     if (modalType === 'concepto_ok') return ejecutar('CONCEPTO_COMPRAS_OK', nota.trim() ? { nota } : {});
     if (modalType === 'reenviar') return ejecutar('REENVIAR');
     if (modalType === 'anular') {
@@ -224,12 +239,12 @@ export function SolicitudActions({ solicitud, usuario, onChange, claseEnLinea })
     aprobar_proyeccion: 'Aprobar proyección — Controles',
     devolver_proyeccion: 'Devolver solicitud',
     devolver_residente_administrativo: 'Devolver solicitud',
-    comentar_proyeccion: 'Agregar comentario',
     devolver: 'Devolver solicitud',
     contratos: 'Revisión de Contratos',
     adpro: 'Registrar Número Adpro',
     aprobar_final: 'Aprobación definitiva',
     aprobar_gerente_compras: 'Firmar — Compras y Contrataciones',
+    consecutivo_orden: 'Consecutivo de la orden',
     concepto_ok: 'OK de Compras',
     reenviar: 'Reenviar solicitud',
     anular: 'Anular solicitud',
@@ -279,13 +294,21 @@ export function SolicitudActions({ solicitud, usuario, onChange, claseEnLinea })
           {canDevolver && <Button variant="danger" onClick={() => abrirModal('devolver')}>Devolver</Button>}
           {canAprobarProyeccion && <Button onClick={() => abrirModal('aprobar_proyeccion')}>Aprobar proyección</Button>}
           {canDevolverProyeccion && <Button variant="danger" onClick={() => abrirModal('devolver_proyeccion')}>Devolver</Button>}
-          {canComentarProyeccion && <Button variant="secondary" onClick={() => abrirModal('comentar_proyeccion')}>Comentar</Button>}
           {canContratosAction && <Button onClick={() => abrirModal('contratos')}>Revisar documentación</Button>}
           {showAnexosUpload && <Button onClick={() => ejecutar('AVANZAR_CONTRATOS')} disabled={anexos.length === 0 || loading}>Pasar a Controles</Button>}
           {canAvanzarContratos && esDirecta && <Button onClick={() => ejecutar('AVANZAR_CONTRATOS')} disabled={loading}>Confirmar elaboración de orden</Button>}
           {canRegistrarAdpro && <Button onClick={() => abrirModal('adpro')}>Registrar Número Adpro</Button>}
           {canAprobarFinal && <Button onClick={() => abrirModal('aprobar_final')}>Aprobar Definitivamente</Button>}
-          {canAprobarGerenteCompras && <Button onClick={() => abrirModal('aprobar_gerente_compras')}>Firmar</Button>}
+          {canConsecutivoOrden && (
+            <Button variant={faltaConsecutivoOrden ? 'primary' : 'secondary'} onClick={() => abrirModal('consecutivo_orden')}>
+              {faltaConsecutivoOrden ? 'Diligenciar consecutivo' : `Consecutivo: ${solicitud.consecutivoOrden}`}
+            </Button>
+          )}
+          {canAprobarGerenteCompras && (
+            <Button variant={faltaConsecutivoOrden ? 'secondary' : 'primary'} onClick={() => abrirModal('aprobar_gerente_compras')} disabled={faltaConsecutivoOrden} title={faltaConsecutivoOrden ? 'Primero diligencia el consecutivo de la orden' : undefined}>
+              Firmar
+            </Button>
+          )}
           {canDevolverGerenteCompras && <Button variant="danger" onClick={() => abrirModal('devolver_residente_administrativo')}>Devolver</Button>}
           {canConceptoCompras && <Button variant="secondary" onClick={() => abrirModal('concepto_ok')}>Dar OK</Button>}
           {canReenviar && <Button onClick={() => abrirModal('reenviar')}>Reenviar</Button>}
@@ -341,11 +364,6 @@ export function SolicitudActions({ solicitud, usuario, onChange, claseEnLinea })
             {(p) => <Textarea {...p} rows={4} value={nota} onChange={(e) => setNota(e.target.value)} placeholder="Escribe el motivo de la devolución..." />}
           </Field>
         )}
-        {modalType === 'comentar_proyeccion' && (
-          <Field label="Comentario" required>
-            {(p) => <Textarea {...p} rows={4} value={nota} onChange={(e) => setNota(e.target.value)} placeholder="Explica el motivo del retraso u otra observación..." />}
-          </Field>
-        )}
         {modalType === 'contratos' && (
           <>
             <label style={{ display: 'flex', gap: 8, alignItems: 'flex-start' }}>
@@ -372,7 +390,12 @@ export function SolicitudActions({ solicitud, usuario, onChange, claseEnLinea })
             <>El estado cambiará a <strong>Completada</strong>.</>
           </p>
         )}
-        {modalType === 'aprobar_gerente_compras' && <p>¿Confirmas la firma de Compras y Contrataciones? La solicitud pasará al Residente Administrativo para registrar el N° Adpro.</p>}
+        {modalType === 'aprobar_gerente_compras' && <p>¿Confirmas la firma de Compras y Contrataciones? La orden queda con el consecutivo <strong>{solicitud.consecutivoOrden}</strong> y la solicitud pasará al Residente Administrativo para registrar el N° Adpro.</p>}
+        {modalType === 'consecutivo_orden' && (
+          <Field label="Consecutivo de la orden" required helper="Es el número que sale en la casilla OC # del PDF de la orden de servicio. Es obligatorio para firmar.">
+            {(p) => <TextInput {...p} value={consecutivoOrden} maxLength={60} autoComplete="off" onChange={(e) => setConsecutivoOrdenTexto(e.target.value)} />}
+          </Field>
+        )}
         {modalType === 'concepto_ok' && (
           <>
             <p>Tu OK es un visto bueno para el Gerente de Compras: no cambia el estado ni bloquea su firma. Si no estás de acuerdo, usa Devolver.</p>

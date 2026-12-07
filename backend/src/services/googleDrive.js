@@ -143,4 +143,31 @@ async function listarArchivos(carpetaId) {
   return data.files ?? [];
 }
 
-module.exports = { listarArchivos, resolverCarpetaPendientes, resolverCarpetaSolicitud, moverArchivo, subirArchivo, obtenerArchivoStream };
+// Subcarpetas directas de <raiz>/<Directas|Indirectas> (una por consecutivo) y renombrar una: los usa
+// scripts/renombrarCarpetasSinSol.js (2026-12-07, el consecutivo dejó de llevar el prefijo "SOL-").
+async function listarCarpetasCategoria(categoria) {
+  const drive = getDriveClient();
+  const carpetaCategoria = await buscarOCrearCarpeta(categoria === 'DIRECTA' ? 'Directas' : 'Indirectas', process.env.GOOGLE_DRIVE_ROOT_FOLDER_ID);
+  const carpetas = [];
+  let pageToken;
+  do {
+    const { data } = await drive.files.list({
+      q: `'${carpetaCategoria}' in parents and mimeType = '${FOLDER_MIME}' and trashed = false`,
+      fields: 'nextPageToken, files(id, name)',
+      pageSize: 1000,
+      pageToken,
+      supportsAllDrives: true,
+      includeItemsFromAllDrives: true,
+      spaces: 'drive',
+    });
+    carpetas.push(...(data.files ?? []));
+    pageToken = data.nextPageToken;
+  } while (pageToken);
+  return carpetas;
+}
+
+async function renombrar(fileId, nombre) {
+  await getDriveClient().files.update({ fileId, requestBody: { name: nombre }, fields: 'id', supportsAllDrives: true });
+}
+
+module.exports = { listarArchivos, listarCarpetasCategoria, renombrar, resolverCarpetaPendientes, resolverCarpetaSolicitud, moverArchivo, subirArchivo, obtenerArchivoStream };
