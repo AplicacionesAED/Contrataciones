@@ -10,14 +10,20 @@ const { requireAuth, requirePermiso } = require('../../middlewares/auth');
 const controller = require('./rol.controller');
 const { createSchema, updateSchema } = require('./rol.schema');
 
+// Con PORTAL_AUTH=required los usuarios y roles se administran SOLO desde el portal (modules/portalAdmin): estas escrituras
+// quedan cerradas para no tener una puerta paralela.
+const administraPortal = (req, res, next) =>
+  require('../../utils/portalAuth').modo() === 'required'
+    ? next(new (require('../../utils/ApiError'))(410, 'Los usuarios y roles de esta aplicación se administran en el portal AED (Administración > Aplicaciones).'))
+    : next();
 const router = express.Router();
 
 // Ruta estatica ANTES de "/:nombre".
 router.get('/funcionalidades-disponibles', requireAuth, requirePermiso('ver_roles'), controller.funcionalidadesDisponibles);
 
 router.get('/', requireAuth, requirePermiso('ver_roles'), controller.list);
-router.post('/', requireAuth, requirePermiso('ver_roles'), validate(createSchema, 'body'), controller.create);
-router.put('/:nombre', requireAuth, requirePermiso('ver_roles'), validate(updateSchema, 'body'), controller.update);
-router.delete('/:nombre', requireAuth, requirePermiso('ver_roles'), controller.remove);
+router.post('/', administraPortal, requireAuth, requirePermiso('ver_roles'), validate(createSchema, 'body'), controller.create);
+router.put('/:nombre', administraPortal, requireAuth, requirePermiso('ver_roles'), validate(updateSchema, 'body'), controller.update);
+router.delete('/:nombre', administraPortal, requireAuth, requirePermiso('ver_roles'), controller.remove);
 
 module.exports = router;

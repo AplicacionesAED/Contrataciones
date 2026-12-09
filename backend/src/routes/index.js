@@ -5,6 +5,8 @@ const router = express.Router();
 
 router.use('/auth', require('../modules/auth/auth.routes'));
 router.use('/usuarios', require('../modules/usuario/usuario.routes'));
+// Administracion de usuarios y roles desde el portal (llave PORTAL_ADMIN_KEY; ver modules/portalAdmin).
+router.use('/portal-admin', require('../modules/portalAdmin/portalAdmin.routes'));
 router.use('/roles', require('../modules/rol/rol.routes'));
 router.use('/workflows', require('../modules/workflow/workflow.routes'));
 router.use('/proyectos', require('../modules/proyecto/proyecto.routes'));

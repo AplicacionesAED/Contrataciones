@@ -5,11 +5,6 @@ import { LoginPage } from './features/auth/LoginPage.jsx';
 import { DashboardPage } from './features/dashboard/DashboardPage.jsx';
 import { PerfilPage } from './features/perfil/PerfilPage.jsx';
 import { AccesosLayout } from './features/configuracion/AccesosLayout.jsx';
-import { UsuariosPage } from './features/configuracion/UsuariosPage.jsx';
-import { UsuarioFormPage } from './features/configuracion/UsuarioFormPage.jsx';
-import { RolesPage } from './features/configuracion/RolesPage.jsx';
-import { RolFormPage } from './features/configuracion/RolFormPage.jsx';
-import { RolDetallePage } from './features/configuracion/RolDetallePage.jsx';
 import { WorkflowsPage } from './features/configuracion/WorkflowsPage.jsx';
 import { WorkflowDiagramaPage } from './features/configuracion/WorkflowDiagramaPage.jsx';
 import { WorkflowDetallePage } from './features/configuracion/WorkflowDetallePage.jsx';
@@ -42,6 +37,7 @@ import CuadroPage from './features/evaluaciones/CuadroPage.jsx';
 import TableroPage from './features/evaluaciones/TableroPage.jsx';
 import ImportarPage from './features/evaluaciones/ImportarPage.jsx';
 import { ErrorBoundary, PaginaNoEncontrada } from './components/estados/index.js';
+import AdministradoEnPortal from './components/AdministradoEnPortal.jsx';
 
 // Evaluaciones de contratistas (unificación con la app Evaluaciones, 2026-12-02).
 const VER_EVALUACIONES = ['ver_evaluaciones', 'registrar_evaluaciones'];
@@ -168,13 +164,13 @@ export default function App() {
               Configuracion (Workflows/Proyectos/Frentes) no se
               pidio desglosar -- sigue soloAdmin. */}
           <Route element={<ProtectedRoute permiso="ver_usuarios" />}>
-            <Route path="configuracion/usuarios" element={<AccesosLayout><UsuariosPage /></AccesosLayout>} />
-            <Route path="configuracion/usuarios/:id" element={<AccesosLayout><UsuarioFormPage /></AccesosLayout>} />
+            <Route path="configuracion/usuarios" element={<AccesosLayout><AdministradoEnPortal /></AccesosLayout>} />
+            <Route path="configuracion/usuarios/:id" element={<AccesosLayout><AdministradoEnPortal /></AccesosLayout>} />
           </Route>
           <Route element={<ProtectedRoute permiso="ver_roles" />}>
-            <Route path="configuracion/roles" element={<AccesosLayout><RolesPage /></AccesosLayout>} />
-            <Route path="configuracion/roles/nuevo" element={<AccesosLayout><RolFormPage /></AccesosLayout>} />
-            <Route path="configuracion/roles/:nombre" element={<AccesosLayout><RolDetallePage /></AccesosLayout>} />
+            <Route path="configuracion/roles" element={<AccesosLayout><AdministradoEnPortal /></AccesosLayout>} />
+            <Route path="configuracion/roles/nuevo" element={<AccesosLayout><AdministradoEnPortal /></AccesosLayout>} />
+            <Route path="configuracion/roles/:nombre" element={<AccesosLayout><AdministradoEnPortal /></AccesosLayout>} />
           </Route>
           <Route element={<ProtectedRoute soloAdmin />}>
             <Route path="configuracion" element={<Navigate to="/configuracion/usuarios" replace />} />
