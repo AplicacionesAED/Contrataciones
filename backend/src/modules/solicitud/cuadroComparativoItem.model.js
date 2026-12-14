@@ -31,11 +31,12 @@ const CuadroComparativoItem = sequelize.define(
   {
     id: { type: DataTypes.INTEGER, autoIncrement: true, primaryKey: true },
     cuadro_id: { type: DataTypes.INTEGER, allowNull: false },
-    codigo_item: { type: DataTypes.STRING(50), allowNull: true },
-    codigo_insumo: { type: DataTypes.STRING(50), allowNull: true },
-    actividad: { type: DataTypes.STRING(300), allowNull: false },
-    alcance: { type: DataTypes.STRING(300), allowNull: true },
-    unidad: { type: DataTypes.STRING(30), allowNull: true },
+    // Tamaños ampliados el 2026-12-14 (migración 20261214120000): un texto largo pegado desde Excel tumbaba el guardado.
+    codigo_item: { type: DataTypes.STRING(100), allowNull: true },
+    codigo_insumo: { type: DataTypes.STRING(100), allowNull: true },
+    actividad: { type: DataTypes.TEXT, allowNull: false },
+    alcance: { type: DataTypes.TEXT, allowNull: true },
+    unidad: { type: DataTypes.STRING(60), allowNull: true },
     cantidad: { type: DataTypes.DECIMAL(12, 2), allowNull: false, defaultValue: 0 },
     cantidad_real: { type: DataTypes.DECIMAL(12, 2), allowNull: false, defaultValue: 0 },
     valor_unitario_pendiente: { type: DataTypes.DECIMAL(18, 2), allowNull: false, defaultValue: 0 },

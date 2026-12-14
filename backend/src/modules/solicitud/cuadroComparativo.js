@@ -25,6 +25,8 @@ const { getRolesPorCodigo } = require('../../utils/permisos');
 const { accionQueMeToca, puedeEditarSolicitud } = require('./solicitud.autorizacion');
 
 const MAX_ANOTACION = 2000;
+// Tamaño máximo de las columnas de texto corto de cada ítem (cuadroComparativoItem.model.js). Actividad y alcance son TEXT.
+const MAX_CAMPO_ITEM = { codigoItem: ['Código ítem', 100], codigoInsumo: ['Código insumo', 100], unidad: ['Unidad', 60] };
 
 const upsertCuadroComparativo = asyncHandler(async (req, res) => {
   const numId = Number(req.params.id);
@@ -48,6 +50,14 @@ const upsertCuadroComparativo = asyncHandler(async (req, res) => {
 
   const proveedoresBody = Array.isArray(req.body.proveedores) ? req.body.proveedores : [];
   const itemsBody = Array.isArray(req.body.items) ? req.body.items : [];
+
+  // Un texto más largo que su columna hacía fallar el guardado con un 500 genérico (2026-12-14): se avisa qué ítem y campo.
+  itemsBody.forEach((it, i) => {
+    for (const [campo, [nombre, max]] of Object.entries(MAX_CAMPO_ITEM)) {
+      const largo = String(it?.[campo] ?? '').length;
+      if (largo > max) throw new ApiError(400, `Ítem ${i + 1} del cuadro comparativo: "${nombre}" tiene ${largo} caracteres y el máximo es ${max}.`);
+    }
+  });
 
   const cuadroId = await sequelize.transaction(async (transaction) => {
     const existente = await CuadroComparativo.findOne({ where: { solicitud_id: numId }, transaction });

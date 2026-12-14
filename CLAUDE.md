@@ -134,6 +134,10 @@ migración; **no** va en producción.
   (`calcularValorTotalItem`, `calcularTotalesProveedor`, `calcularValorTotalPendiente`, `calcularValorTotalSegunPpto`,
   `CAMPOS_AIU`), reusadas tal cual en `SolicitudDetallePage.jsx`. En DIRECTA hay un único proveedor = el Tercero contratista
   (sincronizado, no editable, sin agregar/quitar). `archivo_cuadro_comparativo` está congelado (solo lectura de datos viejos).
+  Textos de cada ítem (2026-12-14, migración `20261214120000`): actividad y alcance son TEXT; código ítem/insumo hasta 100 y
+  unidad hasta 60, validados en el upsert con un 400 que dice el ítem y el campo (antes un texto largo daba un 500).
+- Formularios (`SolicitudForm`/`SolicitudFormV2`): si un guardado crea la solicitud y luego falla un paso posterior, el
+  reintento actualiza esa misma solicitud (`idCreado`) en vez de crear otra.
 - **Memoria** (solo DIRECTA, opcional): `memorias` / `memoria_columnas` / `memoria_filas`, columna 0 siempre IMAGEN, tipos
   Texto/Entero/Float/Fecha/Rango/Calculada (operandos solo Entero/Float; las calculadas nunca se guardan). `memoria.js` hace el
   upsert; `ImagenAutenticada` pide la imagen con cookie (un `<img>` cross-origin no la manda).

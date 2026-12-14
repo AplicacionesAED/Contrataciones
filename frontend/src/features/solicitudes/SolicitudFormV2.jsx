@@ -197,6 +197,10 @@ export function SolicitudFormV2({ tipoSolicitud, categoria, isEdit = false, init
   const [errores, setErrores] = useState({});
   const [error, setError] = useState(null);
   const [guardando, setGuardando] = useState(null);
+  // Id de la solicitud que este formulario ya creó (2026-12-14). Si "Guardar"/"Enviar" crea la solicitud y luego
+  // falla un paso posterior (cuadro, memoria, envío), el reintento la ACTUALIZA en vez de crear otra: antes cada
+  // reintento dejaba un borrador duplicado.
+  const [idCreado, setIdCreado] = useState(null);
   const [busquedaFrente, setBusquedaFrente] = useState('');
   const [datosAbiertos, setDatosAbiertos] = useState(false);
   const [pasoKey, setPasoKey] = useState('quien');
@@ -500,10 +504,12 @@ export function SolicitudFormV2({ tipoSolicitud, categoria, isEdit = false, init
     setError(null);
     try {
       const payload = buildPayload();
-      const res = isEdit
-        ? await updateSolicitud(initialData.id, payload)
+      const idExistente = isEdit ? initialData.id : idCreado;
+      const res = idExistente
+        ? await updateSolicitud(idExistente, payload)
         : await createSolicitud(esHistorico ? { ...payload, importadoHistorico: true } : payload);
-      const solicitudId = isEdit ? initialData.id : res.data.id;
+      const solicitudId = idExistente ?? res.data.id;
+      if (!idExistente) setIdCreado(solicitudId);
 
       if (!(await guardarCronogramaSiAplica(solicitudId))) return;
       if (!(await guardarCuadroComparativoSiAplica(solicitudId))) return;
