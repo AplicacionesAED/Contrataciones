@@ -47,14 +47,16 @@ function planificar(filas) {
 
   for (const s of filas) {
     if (esConsecutivoBorrador(s.consecutivo)) continue;
+    const m = RE_NUMERO.exec(s.consecutivo);
+    // La serie se registra también por sus borradores: si todas sus solicitudes eran borradores, queda vacía y su
+    // contador debe volver a 0 (si no, el primer envío tomaría el número siguiente al último borrador).
+    const clave = m ? `${s.categoria}|${m[1]}` : null;
+    if (clave && !series.has(clave)) series.set(clave, { prefijo: m[1], categoria: s.categoria, filas: [] });
     if (s.estado === 'BORRADOR') {
       cambios.push({ id: s.id, estado: s.estado, categoria: s.categoria, anterior: s.consecutivo, nuevo: consecutivoBorrador(), motivo: 'borrador: queda sin número' });
       continue;
     }
-    const m = RE_NUMERO.exec(s.consecutivo);
     if (!m) continue; // forma desconocida: no se toca
-    const clave = `${s.categoria}|${m[1]}`;
-    if (!series.has(clave)) series.set(clave, { prefijo: m[1], categoria: s.categoria, filas: [] });
     series.get(clave).filas.push({ ...s, numero: Number(m[2]), largo: m[2].length });
   }
 
