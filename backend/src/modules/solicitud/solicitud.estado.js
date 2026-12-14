@@ -27,6 +27,8 @@ const Tercero = require('../tercero/tercero.model');
 const CuadroComparativo = require('./cuadroComparativo.model');
 const CuadroComparativoProveedor = require('./cuadroComparativoProveedor.model');
 const CuadroComparativoItem = require('./cuadroComparativoItem.model');
+const { generarConsecutivo, esConsecutivoBorrador } = require('./solicitud.consecutivo');
+const { organizarArchivos } = require('./solicitud.archivos');
 
 // 2026-09-09 "eso de OBRA no es necesario" -- reemplaza al viejo valor único
 // 'OBRA' (con etiqueta distinta según categoría): ahora el valor guardado ya
@@ -288,7 +290,12 @@ const cambiarEstado = asyncHandler(async (req, res) => {
   if (accion === 'REGISTRAR_ADPRO') updateData.numero_contrato_adpro = numeroContratoAdpro;
   if (estadoContratacion) updateData.nota_contratacion = estadoContratacion;
 
+  // Un borrador recibe su consecutivo real al enviarse (2026-12-14), dentro de la misma transacción: si algo falla,
+  // el contador no avanza. Va después de todas las validaciones, así que un envío rechazado no gasta número.
+  const recibeConsecutivo = accion === 'ENVIAR' && esConsecutivoBorrador(solicitud.consecutivo);
+
   await sequelize.transaction(async (transaction) => {
+    if (recibeConsecutivo) updateData.consecutivo = await generarConsecutivo(solicitud.tipo, solicitud.categoria, solicitud.proyecto_id, frenteIds[0], transaction);
     await solicitud.update(updateData, { transaction });
 
     if (autoAprobadaDirectorObra) {
@@ -448,6 +455,9 @@ const cambiarEstado = asyncHandler(async (req, res) => {
   } catch (notifError) {
     console.error('Error al enviar notificaciones:', notifError);
   }
+
+  // Con número nuevo, los archivos que esperaban en _Pendientes de Drive pasan a la carpeta de la solicitud (best-effort).
+  if (recibeConsecutivo) await organizarArchivos(numId);
 
   // Respuesta en camelCase (mismo shape que list()/getById()) -- nunca
   // devolver el `.toJSON()` snake_case crudo de la instancia acá.

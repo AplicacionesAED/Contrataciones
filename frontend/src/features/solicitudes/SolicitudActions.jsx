@@ -38,6 +38,8 @@ export function SolicitudActions({ solicitud, usuario, onChange, claseEnLinea })
 
   const { estado } = solicitud;
   const isAdmin = usuario.esAdmin;
+  // Admin: cualquier solicitud; el solicitante: sus propios borradores (lo calcula el backend).
+  const canEliminar = Boolean(solicitud.puedeEliminar);
   const anexos = solicitud.archivosAnexos ?? [];
 
   // 2026-09-02 "eliminar permisos de rol para solicitudes": la autorización
@@ -118,7 +120,7 @@ export function SolicitudActions({ solicitud, usuario, onChange, claseEnLinea })
   // desde el backend, alcanza con `puede('ANULAR')` sin duplicar la regla acá.
   const canAnular = puede('ANULAR');
 
-  const hasAnyAction = canEnviar || canAprobarDirectorTecnico || canDevolverTecnico || canAprobarDirector || canDevolver || canAprobarResidenteAdministrativo || canDevolverResidenteAdministrativo || canAprobarProyeccion || canDevolverProyeccion || canContratosAction || showAnexosUpload || canAvanzarContratos || canRegistrarAdpro || canAprobarFinal || canAprobarGerenteCompras || canDevolverGerenteCompras || canConceptoCompras || canConsecutivoOrden || canReenviar || canEdit || canAnular || isAdmin;
+  const hasAnyAction = canEnviar || canAprobarDirectorTecnico || canDevolverTecnico || canAprobarDirector || canDevolver || canAprobarResidenteAdministrativo || canDevolverResidenteAdministrativo || canAprobarProyeccion || canDevolverProyeccion || canContratosAction || showAnexosUpload || canAvanzarContratos || canRegistrarAdpro || canAprobarFinal || canAprobarGerenteCompras || canDevolverGerenteCompras || canConceptoCompras || canConsecutivoOrden || canReenviar || canEdit || canAnular || canEliminar || isAdmin;
 
   if (!hasAnyAction) return null;
 
@@ -314,7 +316,7 @@ export function SolicitudActions({ solicitud, usuario, onChange, claseEnLinea })
           {canReenviar && <Button onClick={() => abrirModal('reenviar')}>Reenviar</Button>}
           {canEdit && <Button variant="secondary" onClick={() => navigate(`/solicitudes/${solicitud.id}/editar`)}>Editar</Button>}
           {canAnular && <Button variant="danger" onClick={() => abrirModal('anular')}>Anular</Button>}
-          {isAdmin && <Button variant="danger" onClick={() => abrirModal('eliminar')}>Eliminar</Button>}
+          {canEliminar && <Button variant="danger" onClick={() => abrirModal('eliminar')}>{estado === 'BORRADOR' && !isAdmin ? 'Eliminar borrador' : 'Eliminar'}</Button>}
         </div>
       </div>
 
@@ -331,7 +333,7 @@ export function SolicitudActions({ solicitud, usuario, onChange, claseEnLinea })
           </>
         }
       >
-        {modalType === 'enviar' && <p>¿Confirmas que deseas enviar la solicitud <strong>{solicitud.consecutivo}</strong> para aprobación del director?</p>}
+        {modalType === 'enviar' && <p>¿Confirmas que deseas enviar la solicitud para aprobación del director?{!solicitud.consecutivo && ' Al enviarla recibe su consecutivo.'}</p>}
         {modalType === 'aprobar_tecnico' && <p>¿Confirmas la aprobación como Director Técnico? Pasará al Director de Proyecto.</p>}
         {modalType === 'aprobar_residente_administrativo' && <p>¿Confirmas la aprobación como Residente Administrativo? Pasará a Controles para su proyección.</p>}
         {(modalType === 'devolver_tecnico' || modalType === 'devolver') && (
@@ -404,17 +406,17 @@ export function SolicitudActions({ solicitud, usuario, onChange, claseEnLinea })
             </Field>
           </>
         )}
-        {modalType === 'reenviar' && <p>¿Confirmas que deseas reenviar la solicitud <strong>{solicitud.consecutivo}</strong>?</p>}
+        {modalType === 'reenviar' && <p>¿Confirmas que deseas reenviar la solicitud <strong>{solicitud.consecutivo ?? 'este borrador'}</strong>?</p>}
         {modalType === 'anular' && (
           <>
-            <p>Estás a punto de <strong>anular por completo</strong> la solicitud <strong>{solicitud.consecutivo}</strong>. No se elimina ningún dato -- queda registrada como Anulada, con el motivo en su historial, y se notificará al solicitante. Esta acción no se puede deshacer.</p>
+            <p>Estás a punto de <strong>anular por completo</strong> la solicitud <strong>{solicitud.consecutivo ?? 'este borrador'}</strong>. No se elimina ningún dato -- queda registrada como Anulada, con el motivo en su historial, y se notificará al solicitante. Esta acción no se puede deshacer.</p>
             <Field label="Motivo de la anulación" required>
               {(p) => <Textarea {...p} rows={4} value={nota} onChange={(e) => setNota(e.target.value)} placeholder="Escribe el motivo de la anulación..." />}
             </Field>
           </>
         )}
         {modalType === 'eliminar' && (
-          <p>Estás a punto de eliminar permanentemente <strong>{solicitud.consecutivo}</strong>. Esta acción no se puede deshacer.
+          <p>Estás a punto de eliminar permanentemente <strong>{solicitud.consecutivo ?? 'este borrador'}</strong>. Esta acción no se puede deshacer.
             {solicitud.tieneOtrosis && ' Todos los otrosís asociados también serán eliminados.'}
           </p>
         )}

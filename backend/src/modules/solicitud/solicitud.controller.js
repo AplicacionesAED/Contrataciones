@@ -45,8 +45,8 @@ const setConsecutivoOrden = asyncHandler(async (req, res) => ok(res, await servi
 const completarHistorico = asyncHandler(async (req, res) => ok(res, await service.completarHistorico(req.params.id, req.usuario)));
 
 const remove = asyncHandler(async (req, res) => {
-  if (!req.usuario.esAdmin) throw new ApiError(403, 'Solo el administrador puede eliminar solicitudes');
-  await service.remove(req.params.id);
+  // Quién puede eliminar lo decide el service (admin: cualquiera; solicitante: sus borradores).
+  await service.remove(req.params.id, req.usuario);
   noContent(res);
 });
 

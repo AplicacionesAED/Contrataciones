@@ -39,6 +39,7 @@ const CuadroComparativo = require('./cuadroComparativo.model');
 const CuadroComparativoProveedor = require('./cuadroComparativoProveedor.model');
 const CuadroComparativoItem = require('./cuadroComparativoItem.model');
 const { getRolesPorCodigo } = require('../../utils/permisos');
+const { consecutivoVisible } = require('./solicitud.consecutivo');
 
 const LOGO_PATH = path.join(__dirname, '../../assets/aed-logo.png');
 
@@ -279,7 +280,7 @@ const generarOrdenServicio = asyncHandler(async (req, res) => {
   strokeRect(doc, rx + 55, ry, buyerRightW - 55, ROW_H);
   // "OC #" = el consecutivo de la orden que diligencia Compras y Contrataciones (2026-12-07). Mientras no lo hayan
   // diligenciado (el PDF se puede generar antes de ese paso) se muestra el consecutivo de la solicitud.
-  cellText(doc, solicitud.consecutivo_orden || solicitud.consecutivo, rx + 55, ry, buyerRightW - 55, { size: 6.5 });
+  cellText(doc, solicitud.consecutivo_orden || consecutivoVisible(solicitud.consecutivo) || 'BORRADOR', rx + 55, ry, buyerRightW - 55, { size: 6.5 });
   ry += ROW_H;
 
   y = Math.max(by, ry) + 8;
@@ -526,7 +527,7 @@ const generarOrdenServicio = asyncHandler(async (req, res) => {
   // "el nombre del archivo debe ser orden de servicio y después todo el
   // nombre que tiene la solicitud", ej. "Orden de Servicio SOL-D-CONT-BK-
   // KABO1-002.pdf", no "Orden-Servicio-SOL-D-CONT-BK-KABO1-002.pdf".
-  const safeConsecutivo = solicitud.consecutivo.replace(/[^a-zA-Z0-9-_ ]/g, '_');
+  const safeConsecutivo = (consecutivoVisible(solicitud.consecutivo) ?? 'Borrador').replace(/[^a-zA-Z0-9-_ ]/g, '_');
 
   res.set({
     'Content-Type': 'application/pdf',

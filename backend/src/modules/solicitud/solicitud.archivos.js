@@ -7,6 +7,7 @@ const Solicitud = require('./solicitud.model');
 const MemoriaFila = require('./memoriaFila.model');
 const Memoria = require('./memoria.model');
 const googleDrive = require('../../services/googleDrive');
+const { esConsecutivoBorrador } = require('./solicitud.consecutivo');
 
 const COLUMNAS_ARCHIVO = [
   'archivo_cuadro_comparativo',
@@ -26,7 +27,8 @@ function idsDriveEn(valores) {
 async function organizarArchivos(solicitudId) {
   try {
     const solicitud = await Solicitud.findByPk(solicitudId);
-    if (!solicitud?.consecutivo) return;
+    // Un borrador sin número deja sus archivos en _Pendientes: se ordenan cuando recibe su consecutivo al enviarse.
+    if (!solicitud?.consecutivo || esConsecutivoBorrador(solicitud.consecutivo)) return;
 
     const ids = idsDriveEn(COLUMNAS_ARCHIVO.map((c) => solicitud[c]));
     const memoria = await Memoria.findOne({ where: { solicitud_id: solicitud.id } });

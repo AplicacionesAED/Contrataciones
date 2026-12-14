@@ -3,6 +3,7 @@
 // app Next.js original. Formato: {TIPO_ABREV}-{PROY_ABBR}-{FRENTE_NORMALIZED}-{NNN} (Directa: con `D-` adelante).
 // Hasta 2026-12-07 llevaba además el prefijo `SOL-`; se quitó también de las solicitudes existentes (migración
 // 20261207130000).
+const crypto = require('crypto');
 const sequelize = require('../../config/db');
 const Proyecto = require('../proyecto/proyecto.model');
 const Frente = require('../frente/frente.model');
@@ -93,4 +94,13 @@ async function generarConsecutivo(tipo, categoria, proyectoId, firstFrenteId, tr
   return buildConsecutivo(tipo, proyAbbr, frenAbbr, rows[0].ultimo, categoria);
 }
 
-module.exports = { TIPO_ABREV, abbreviate, normalizeFrenteName, buildConsecutivo, resolveConsecutivoAbbrs, generarConsecutivo };
+// Borradores sin número (2026-12-14): un borrador nuevo NO consume consecutivo -- lo recibe al enviarse
+// (solicitud.estado.js#ENVIAR) o al completar un histórico. Mientras tanto la columna (NOT NULL, única) guarda un código
+// temporal que nunca se muestra: la API lo devuelve como `null` (consecutivoVisible) y la UI dice "Borrador". Así,
+// eliminar o abandonar un borrador no deja huecos en la numeración.
+const PREFIJO_BORRADOR = 'BORR-';
+const consecutivoBorrador = () => `${PREFIJO_BORRADOR}${crypto.randomBytes(6).toString('hex').toUpperCase()}`;
+const esConsecutivoBorrador = (c) => typeof c === 'string' && c.startsWith(PREFIJO_BORRADOR);
+const consecutivoVisible = (c) => (esConsecutivoBorrador(c) ? null : c ?? null);
+
+module.exports = { consecutivoBorrador, esConsecutivoBorrador, consecutivoVisible, TIPO_ABREV, abbreviate, normalizeFrenteName, buildConsecutivo, resolveConsecutivoAbbrs, generarConsecutivo };

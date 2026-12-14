@@ -25,7 +25,7 @@ const { sanitizarTablaHtml } = require('../../utils/sanitizarTablaHtml');
 const MemoriaColumna = require('./memoriaColumna.model');
 const MemoriaFila = require('./memoriaFila.model');
 const { getRolesAlcanceSolicitudes, resolverAlcanceSolicitudes, getRolesFuncionalidades, getRolesPorCodigo } = require('../../utils/permisos');
-const { generarConsecutivo } = require('./solicitud.consecutivo');
+const { generarConsecutivo, consecutivoBorrador, esConsecutivoBorrador, consecutivoVisible } = require('./solicitud.consecutivo');
 const { nextNumeroOtrosi, pickMostRecentOtrosi } = require('./solicitud.otrosi');
 const { puedeGestionarSolicitud, getAccionesDisponibles, puedeEditarSolicitud, puedeEjecutarAccion, accionQueMeToca, puedeDiligenciarConsecutivoOrden, resolverSlot, esDirectorObraDeSolicitud, idsUsuariosDelPaso, ACCION_PRINCIPAL_POR_ESTADO, SNAPSHOT_POR_SLOT, ESTADO_DESTINO } = require('./solicitud.autorizacion');
 const workflowService = require('../workflow/workflow.service');
@@ -87,7 +87,7 @@ function _enrichBase(s) {
   const d = s.toJSON();
   return {
     id: d.id,
-    consecutivo: d.consecutivo,
+    consecutivo: consecutivoVisible(d.consecutivo),
     tipo: d.tipo,
     categoria: d.categoria,
     fechaSolicitud: d.fecha_solicitud,
@@ -495,6 +495,7 @@ async function getById(id, usuario) {
   // restringidos a su dueño). Misma fuente de verdad que usa update(), ver
   // solicitud.autorizacion.js#puedeEditarSolicitud.
   enriched.puedeEditar = await puedeEditarSolicitud(solicitud, usuario);
+  enriched.puedeEliminar = puedeEliminarSolicitud(solicitud, usuario);
   enriched.puedeDiligenciarConsecutivoOrden = await puedeDiligenciarConsecutivoOrden(solicitud, usuario);
   // Anotaciones del cuadro comparativo (2026-12-01): misma regla que cuadroComparativo.js#anotarItem.
   enriched.puedeAnotarCuadro = Boolean(usuario.esAdmin || (await accionQueMeToca(solicitud, usuario)));
@@ -745,12 +746,11 @@ async function crearNormal(body, usuario) {
   const firstFrenteId = frentesIds[0];
   const responsables = await resolverResponsablesFrente(firstFrenteId, categoria, usuario);
 
+  // Nace como borrador SIN número (código temporal): el consecutivo se asigna al enviar (2026-12-14).
   const creada = await sequelize.transaction(async (transaction) => {
-    const consecutivo = await generarConsecutivo(tipo, categoria, Number(proyectoId), Number(firstFrenteId), transaction);
-
     return Solicitud.create(
       {
-        consecutivo,
+        consecutivo: consecutivoBorrador(),
         tipo,
         categoria,
         proyecto_id: proyectoId,
@@ -773,7 +773,8 @@ async function crearNormal(body, usuario) {
 
 async function create(body, usuario) {
   const creada = body.solicitudPadreId ? await crearOtrosi(body, usuario) : await crearNormal(body, usuario);
-  // Los archivos subidos antes de crear estan en _Pendientes de Drive: ahora que hay consecutivo se ordenan.
+  // Los archivos subidos antes de crear estan en _Pendientes de Drive: se ordenan cuando la solicitud ya tiene número
+  // (un otrosí nace con el suyo; un borrador los deja en _Pendientes hasta enviarse -- ver organizarArchivos).
   await organizarArchivos(creada.id);
   return creada;
 }
@@ -796,7 +797,11 @@ async function completarHistorico(id, usuario) {
   if (!(await puedeEditarSolicitud(solicitud, usuario))) throw new ApiError(403, 'No tienes permiso para completar este registro');
 
   await sequelize.transaction(async (transaction) => {
-    await solicitud.update({ estado: 'COMPLETADA' }, { transaction });
+    // Un histórico nace como borrador sin número: lo recibe al completarse (mismo criterio que ENVIAR).
+    const consecutivo = esConsecutivoBorrador(solicitud.consecutivo)
+      ? await generarConsecutivo(solicitud.tipo, solicitud.categoria, solicitud.proyecto_id, (solicitud.frentes_ids ?? [])[0], transaction)
+      : solicitud.consecutivo;
+    await solicitud.update({ estado: 'COMPLETADA', consecutivo }, { transaction });
     await HistorialSolicitud.create(
       { solicitud_id: solicitud.id, usuario_id: usuario.id, accion: 'IMPORTAR_HISTORICO', nota: `Registro histórico completado por ${usuario.nombre ?? 'un usuario'}.`, estado_resultante: 'COMPLETADA' },
       { transaction }
@@ -849,9 +854,18 @@ async function setConsecutivoOrden(id, valor, usuario) {
   return getById(id, usuario);
 }
 
-async function remove(id) {
+// Eliminar: el admin, cualquier solicitud; el solicitante, sus propios borradores (2026-12-14 -- un borrador nuevo no
+// tiene número, así que borrarlo no deja hueco en la numeración).
+function puedeEliminarSolicitud(solicitud, usuario) {
+  return Boolean(usuario.esAdmin || (solicitud.estado === 'BORRADOR' && solicitud.solicitante_id === Number(usuario.id)));
+}
+
+async function remove(id, usuario) {
   const solicitud = await Solicitud.findByPk(id, { include: [{ model: Solicitud, as: 'otrosis', attributes: ['id'] }] });
   if (!solicitud) throw new ApiError(404, 'Solicitud no encontrada');
+  if (!puedeEliminarSolicitud(solicitud, usuario)) {
+    throw new ApiError(403, 'Solo puedes eliminar tus propios borradores');
+  }
 
   const otrosiIds = (solicitud.otrosis ?? []).map((o) => o.id);
   const allIds = [...otrosiIds, solicitud.id];

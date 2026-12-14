@@ -4,6 +4,7 @@
 // numeración salteada ("12. FORMA DE PAGO" después de "10. VALOR..." -- no
 // hay una sección 11 en el original, es así en producción, no un error de
 // este puerto).
+const { consecutivoVisible } = require('./solicitud.consecutivo');
 const {
   Document,
   Packer,
@@ -147,7 +148,7 @@ const generarDocumento = asyncHandler(async (req, res) => {
 
           heading('1. ENCABEZADO', HeadingLevel.HEADING_2),
           twoColTable([
-            ['Consecutivo', solicitud.consecutivo],
+            ['Consecutivo', consecutivoVisible(solicitud.consecutivo) ?? 'BORRADOR'],
             ['Fecha de Solicitud', formatDate(solicitud.fecha_solicitud)],
             ['Solicitante', sol.nombre],
             ['Cargo', sol.cargo ?? '—'],
@@ -277,7 +278,7 @@ const generarDocumento = asyncHandler(async (req, res) => {
   });
 
   const buffer = await Packer.toBuffer(doc);
-  const safeConsecutivo = solicitud.consecutivo.replace(/[^a-zA-Z0-9-_]/g, '_');
+  const safeConsecutivo = (consecutivoVisible(solicitud.consecutivo) ?? 'Borrador').replace(/[^a-zA-Z0-9-_]/g, '_');
 
   res.set({
     'Content-Type': 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',

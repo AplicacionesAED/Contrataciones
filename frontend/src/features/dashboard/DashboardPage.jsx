@@ -221,9 +221,9 @@ export function DashboardPage() {
                     <Clock size={16} strokeWidth={1.8} aria-hidden="true" />
                   </span>
                   <span className={s.texto}>
-                    <span>{item.contratista ?? item.consecutivo}</span>
+                    <span>{item.contratista ?? item.consecutivo ?? 'Borrador'}</span>
                     <span>
-                      {item.consecutivo} · {TIPO_SOLICITUD_LABELS[item.tipo] ?? item.tipo} · {item.accion === 'CONCEPTO_COMPRAS_OK' ? 'concepto de Compras' : (ACCION_NOMBRES_CORTOS[item.accion] ?? item.accion).toLowerCase()}
+                      {item.consecutivo ?? 'Borrador'} · {TIPO_SOLICITUD_LABELS[item.tipo] ?? item.tipo} · {item.accion === 'CONCEPTO_COMPRAS_OK' ? 'concepto de Compras' : (ACCION_NOMBRES_CORTOS[item.accion] ?? item.accion).toLowerCase()}
                     </span>
                   </span>
                   <span className={s.derecha}>
@@ -238,8 +238,8 @@ export function DashboardPage() {
                     <RotateCcw size={16} strokeWidth={1.8} aria-hidden="true" />
                   </span>
                   <span className={s.texto}>
-                    <span>{item.contratista ?? item.consecutivo}</span>
-                    <span>{item.nota ? `“${item.nota}”` : `${item.consecutivo} · por corregir`}</span>
+                    <span>{item.contratista ?? item.consecutivo ?? 'Borrador'}</span>
+                    <span>{item.nota ? `“${item.nota}”` : `${item.consecutivo ?? 'Borrador'} · por corregir`}</span>
                   </span>
                   <span className={s.derecha}>
                     <SolicitudBadge estado={item.estado} />
@@ -259,7 +259,7 @@ export function DashboardPage() {
                   <span className={s.texto}>
                     <span>{r.terceroRazonSocial ?? 'Sin contratista'}</span>
                     <span>
-                      {r.consecutivo} · {TIPO_SOLICITUD_LABELS[r.tipo] ?? r.tipo}
+                      {r.consecutivo ?? 'Borrador'} · {TIPO_SOLICITUD_LABELS[r.tipo] ?? r.tipo}
                       {r.frentesNombres[0] ? ` · ${r.frentesNombres[0]}` : ''} · {fechaCorta(r.fechaSolicitud)}
                     </span>
                   </span>

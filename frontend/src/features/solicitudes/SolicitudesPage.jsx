@@ -135,7 +135,7 @@ export function SolicitudesPage({ categoria }) {
     return solicitudes.filter((s) => {
       if (!vistaActual.test(s)) return false;
       if (q) {
-        const match = s.consecutivo.toLowerCase().includes(q) || (s.tercero?.razonSocial ?? '').toLowerCase().includes(q) || (s.tercero?.nit ?? '').toLowerCase().includes(q) || (s.solicitante?.nombre ?? '').toLowerCase().includes(q);
+        const match = (s.consecutivo ?? 'borrador').toLowerCase().includes(q) || (s.tercero?.razonSocial ?? '').toLowerCase().includes(q) || (s.tercero?.nit ?? '').toLowerCase().includes(q) || (s.solicitante?.nombre ?? '').toLowerCase().includes(q);
         if (!match) return false;
       }
       if (filtroValorMin && s.valorFinal != null && Number(s.valorFinal) < Number(filtroValorMin)) return false;
@@ -146,7 +146,7 @@ export function SolicitudesPage({ categoria }) {
 
   const valueGetters = useMemo(
     () => ({
-      consecutivo: (s) => s.consecutivo,
+      consecutivo: (s) => s.consecutivo ?? '',
       tercero: (s) => s.tercero?.razonSocial ?? '',
       valorFinal: (s) => Number(s.valorFinal ?? 0),
       etapa: (s) => ESTADO_LABELS[s.estado] ?? s.estado,
@@ -219,7 +219,7 @@ export function SolicitudesPage({ categoria }) {
 
   function exportar() {
     const filas = ordenadas.map((s) => [
-      s.consecutivo,
+      s.consecutivo ?? 'Borrador',
       TIPO_SOLICITUD_LABELS[s.tipo] ?? s.tipo,
       s.tercero?.razonSocial ?? '',
       s.tercero?.nit ?? '',
@@ -440,7 +440,7 @@ export function SolicitudesPage({ categoria }) {
                         <span className={p.dosLineas}>
                           <span className={b.consecutivoFila}>
                             <Link to={`/solicitudes/${s.id}`} className={r.nombre} onClick={(e) => e.stopPropagation()}>
-                              {s.consecutivo}
+                              {s.consecutivo ?? 'Borrador'}
                             </Link>
                             {s.requiereMiAccion && <span className={b.tocaTi}>Te toca</span>}
                           </span>

@@ -88,6 +88,11 @@ migración; **no** va en producción.
   (`DIRECTA-...`). Desde 2026-12-07 ya no lleva el prefijo `SOL-` (la migración `20261207130000` lo quitó de las existentes;
   las carpetas de Drive se renombran con `scripts/renombrarCarpetasSinSol.js`). Se genera con `INSERT ... ON CONFLICT DO
   UPDATE` atómico (`solicitud.consecutivo.js`).
+- **Borradores sin número** (2026-12-14): un borrador nuevo no gasta consecutivo. La columna guarda un código temporal
+  `BORR-…` (`consecutivoBorrador`) que la API devuelve como `null` (`consecutivoVisible`; la UI dice "Borrador"); el número
+  real se asigna en `ENVIAR` (dentro de la transacción, después de las validaciones) o en `completarHistorico`. Sus archivos
+  esperan en `_Pendientes` de Drive hasta tener número. El solicitante puede eliminar sus propios borradores
+  (`puedeEliminar`); el admin, cualquier solicitud. Los borradores creados antes conservan el número que ya tenían.
 - **Consecutivo de la orden** (`consecutivo_orden`, solo Directa): lo diligencia a mano el Gerente o el revisor de Compras en
   `PENDIENTE_GERENTE_COMPRAS` (`PUT /solicitudes/:id/consecutivo-orden`), es obligatorio para `APROBAR_GERENTE_COMPRAS`, no se
   puede repetir y es el "OC #" del PDF de la orden. En la app la solicitud se sigue identificando con `consecutivo`.

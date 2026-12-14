@@ -260,7 +260,7 @@ export function SolicitudDetallePage() {
               <SolicitudBadge estado={solicitud.estado} />
               {solicitud.importadoHistorico && <HistoricoBadge numeroOtrosi={solicitud.numeroOtrosi} />}
             </div>
-            <h1 className={d.consecutivo}>{solicitud.consecutivo}</h1>
+            <h1 className={d.consecutivo}>{solicitud.consecutivo ?? 'Borrador'}</h1>
             <p className={d.heroLinea}>
               {lineaMeta.join(' · ')}
               {solicitud.tercero && (

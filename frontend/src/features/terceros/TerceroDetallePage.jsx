@@ -305,7 +305,7 @@ export function TerceroDetallePage() {
                         <td>
                           <span className={p.dosLineas}>
                             <Link to={`/solicitudes/${s.id}`} className={r.nombre} onClick={(e) => e.stopPropagation()}>
-                              {s.consecutivo}
+                              {s.consecutivo ?? 'Borrador'}
                             </Link>
                             <span>
                               {TIPO_SOLICITUD_LABELS[s.tipo] ?? s.tipo} · {CATEGORIA_LABELS[s.categoria] ?? s.categoria}

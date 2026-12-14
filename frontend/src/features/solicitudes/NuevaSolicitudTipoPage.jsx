@@ -95,7 +95,7 @@ export function NuevaSolicitudTipoPage({ categoria }) {
             <Link key={b.id} to={`/solicitudes/${b.id}/editar`} className={n.borrador}>
               <span className={n.borradorTexto}>
                 <strong>
-                  {TIPO_SOLICITUD_LABELS[b.tipo] ?? b.tipo} · <span className={n.consecutivo}>{b.consecutivo}</span>
+                  {TIPO_SOLICITUD_LABELS[b.tipo] ?? b.tipo} · <span className={n.consecutivo}>{b.consecutivo ?? 'Sin número aún'}</span>
                 </strong>
                 <span>{[b.tercero?.razonSocial ?? 'sin contratista', haceCuanto(b.actualizadoEn)].filter(Boolean).join(' · ')}</span>
               </span>

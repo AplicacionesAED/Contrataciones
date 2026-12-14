@@ -4,6 +4,7 @@
 // frontend lo llamaba nunca (confirmado por búsqueda en el código fuente) --
 // código muerto, no se porta; esta es la única fuente de verdad ahora,
 // expuesta como endpoint real porque acá SÍ hace falta (SPA, no SSR).
+const { consecutivoVisible } = require('../solicitud/solicitud.consecutivo');
 const { Op } = require('sequelize');
 const { getRolesAlcanceSolicitudes, resolverAlcanceSolicitudes } = require('../../utils/permisos');
 const Solicitud = require('../solicitud/solicitud.model');
@@ -137,7 +138,7 @@ async function recientes(usuario, limit = 10, categoria = null) {
 
   return top.map((s) => ({
     id: s.id,
-    consecutivo: s.consecutivo,
+    consecutivo: consecutivoVisible(s.consecutivo),
     tipo: s.tipo,
     categoria: s.categoria,
     frentesNombres: (s.frentes_ids ?? []).map((id) => frentesMap[id]).filter(Boolean),
@@ -206,7 +207,7 @@ function resumirNota(nota) {
 function itemAtencion(s, accion, ahora) {
   return {
     id: s.id,
-    consecutivo: s.consecutivo,
+    consecutivo: consecutivoVisible(s.consecutivo),
     tipo: s.tipo,
     categoria: s.categoria,
     estado: s.estado,
