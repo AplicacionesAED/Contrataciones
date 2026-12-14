@@ -316,7 +316,7 @@ export function SolicitudActions({ solicitud, usuario, onChange, claseEnLinea })
           {canReenviar && <Button onClick={() => abrirModal('reenviar')}>Reenviar</Button>}
           {canEdit && <Button variant="secondary" onClick={() => navigate(`/solicitudes/${solicitud.id}/editar`)}>Editar</Button>}
           {canAnular && <Button variant="danger" onClick={() => abrirModal('anular')}>Anular</Button>}
-          {canEliminar && <Button variant="danger" onClick={() => abrirModal('eliminar')}>{estado === 'BORRADOR' && !isAdmin ? 'Eliminar borrador' : 'Eliminar'}</Button>}
+          {canEliminar && <Button variant="danger" onClick={() => abrirModal('eliminar')}>{isAdmin ? 'Eliminar' : estado === 'BORRADOR' ? 'Eliminar borrador' : 'Eliminar solicitud'}</Button>}
         </div>
       </div>
 
@@ -416,7 +416,7 @@ export function SolicitudActions({ solicitud, usuario, onChange, claseEnLinea })
           </>
         )}
         {modalType === 'eliminar' && (
-          <p>Estás a punto de eliminar permanentemente <strong>{solicitud.consecutivo ?? 'este borrador'}</strong>. Esta acción no se puede deshacer.
+          <p>Estás a punto de eliminar permanentemente <strong>{solicitud.consecutivo ?? 'este borrador'}</strong>.{estado !== 'BORRADOR' && !isAdmin && ' Nadie la ha aprobado todavía; quienes debían revisarla dejarán de verla.'} Esta acción no se puede deshacer.
             {solicitud.tieneOtrosis && ' Todos los otrosís asociados también serán eliminados.'}
           </p>
         )}

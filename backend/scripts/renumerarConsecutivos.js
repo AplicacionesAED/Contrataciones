@@ -17,26 +17,12 @@ const fs = require('fs');
 const path = require('path');
 const { QueryTypes } = require('sequelize');
 const sequelize = require('../src/config/db');
-const { TIPO_ABREV, consecutivoBorrador, esConsecutivoBorrador } = require('../src/modules/solicitud/solicitud.consecutivo');
+const { claveContador, consecutivoBorrador, esConsecutivoBorrador } = require('../src/modules/solicitud/solicitud.consecutivo');
 
 const APLICAR = process.argv.includes('--aplicar');
 const SIN_DRIVE = process.argv.includes('--sin-drive');
 const SALIDA = (process.argv.find((a) => a.startsWith('--salida=')) ?? '').slice('--salida='.length) || '.';
 const RE_NUMERO = /^(.*)-(\d{3,})$/;
-const ABREV_A_TIPO = Object.fromEntries(Object.entries(TIPO_ABREV).map(([tipo, abrev]) => [abrev, tipo]));
-
-// "D-ODS-BK-ISLALAGUNA" -> "DIRECTA-ORDEN_SERVICIO-BK-ISLALAGUNA"; "ODS-BK-KALA1" -> "ORDEN_SERVICIO-BK-KALA1"
-// (misma clave que generarConsecutivo en solicitud.consecutivo.js). null si el prefijo no tiene la forma esperada.
-function claveContador(prefijo, categoria) {
-  const partes = prefijo.split('-');
-  if (categoria === 'DIRECTA') {
-    if (partes[0] !== 'D') return null;
-    partes.shift();
-  }
-  const tipo = ABREV_A_TIPO[partes[0]];
-  if (!tipo) return null;
-  return `${categoria === 'DIRECTA' ? 'DIRECTA-' : ''}${tipo}-${partes.slice(1).join('-')}`;
-}
 
 const pad = (n, largo) => String(n).padStart(Math.max(3, largo), '0');
 

@@ -8,6 +8,7 @@ const ApiError = require('../../utils/ApiError');
 const sequelize = require('../../config/db');
 const Solicitud = require('./solicitud.model');
 const HistorialSolicitud = require('./historialSolicitud.model');
+const Notificacion = require('../notificacion/notificacion.model');
 const Usuario = require('../usuario/usuario.model');
 const Tercero = require('../tercero/tercero.model');
 const Proyecto = require('../proyecto/proyecto.model');
@@ -25,7 +26,7 @@ const { sanitizarTablaHtml } = require('../../utils/sanitizarTablaHtml');
 const MemoriaColumna = require('./memoriaColumna.model');
 const MemoriaFila = require('./memoriaFila.model');
 const { getRolesAlcanceSolicitudes, resolverAlcanceSolicitudes, getRolesFuncionalidades, getRolesPorCodigo } = require('../../utils/permisos');
-const { generarConsecutivo, consecutivoBorrador, esConsecutivoBorrador, consecutivoVisible } = require('./solicitud.consecutivo');
+const { generarConsecutivo, consecutivoBorrador, esConsecutivoBorrador, consecutivoVisible, ajustarContadorTrasEliminar } = require('./solicitud.consecutivo');
 const { nextNumeroOtrosi, pickMostRecentOtrosi } = require('./solicitud.otrosi');
 const { puedeGestionarSolicitud, getAccionesDisponibles, puedeEditarSolicitud, puedeEjecutarAccion, accionQueMeToca, puedeDiligenciarConsecutivoOrden, resolverSlot, esDirectorObraDeSolicitud, idsUsuariosDelPaso, ACCION_PRINCIPAL_POR_ESTADO, SNAPSHOT_POR_SLOT, ESTADO_DESTINO } = require('./solicitud.autorizacion');
 const workflowService = require('../workflow/workflow.service');
@@ -495,7 +496,7 @@ async function getById(id, usuario) {
   // restringidos a su dueño). Misma fuente de verdad que usa update(), ver
   // solicitud.autorizacion.js#puedeEditarSolicitud.
   enriched.puedeEditar = await puedeEditarSolicitud(solicitud, usuario);
-  enriched.puedeEliminar = puedeEliminarSolicitud(solicitud, usuario);
+  enriched.puedeEliminar = puedeEliminarSolicitud(solicitud, usuario, (d.historial ?? []).map((h) => h.accion));
   enriched.puedeDiligenciarConsecutivoOrden = await puedeDiligenciarConsecutivoOrden(solicitud, usuario);
   // Anotaciones del cuadro comparativo (2026-12-01): misma regla que cuadroComparativo.js#anotarItem.
   enriched.puedeAnotarCuadro = Boolean(usuario.esAdmin || (await accionQueMeToca(solicitud, usuario)));
@@ -854,17 +855,24 @@ async function setConsecutivoOrden(id, valor, usuario) {
   return getById(id, usuario);
 }
 
-// Eliminar: el admin, cualquier solicitud; el solicitante, sus propios borradores (2026-12-14 -- un borrador nuevo no
-// tiene número, así que borrarlo no deja hueco en la numeración).
-function puedeEliminarSolicitud(solicitud, usuario) {
-  return Boolean(usuario.esAdmin || (solicitud.estado === 'BORRADOR' && solicitud.solicitante_id === Number(usuario.id)));
+// Eliminar (2026-12-14): el admin, cualquier solicitud. El solicitante, las suyas que siguen en el primer paso sin que
+// nadie las haya aprobado: el borrador, o la enviada que espera la primera aprobación (ENVIADA, o Director Técnico en
+// Indirecta) y en cuyo historial no hay ninguna aprobación -- p. ej. la envió por error. `acciones` = las del historial.
+const ESTADOS_PRIMER_PASO = ['ENVIADA', 'PENDIENTE_DIRECTOR_TECNICO'];
+const ACCIONES_SIN_APROBACION = ['ENVIAR', 'REENVIAR', 'DEVOLVER'];
+function puedeEliminarSolicitud(solicitud, usuario, acciones) {
+  if (usuario.esAdmin) return true;
+  if (solicitud.solicitante_id !== Number(usuario.id)) return false;
+  if (solicitud.estado === 'BORRADOR') return true;
+  return ESTADOS_PRIMER_PASO.includes(solicitud.estado) && (acciones ?? []).every((a) => ACCIONES_SIN_APROBACION.includes(a));
 }
 
 async function remove(id, usuario) {
-  const solicitud = await Solicitud.findByPk(id, { include: [{ model: Solicitud, as: 'otrosis', attributes: ['id'] }] });
+  const solicitud = await Solicitud.findByPk(id, { include: [{ model: Solicitud, as: 'otrosis', attributes: ['id', 'consecutivo'] }] });
   if (!solicitud) throw new ApiError(404, 'Solicitud no encontrada');
-  if (!puedeEliminarSolicitud(solicitud, usuario)) {
-    throw new ApiError(403, 'Solo puedes eliminar tus propios borradores');
+  const acciones = (await HistorialSolicitud.findAll({ where: { solicitud_id: solicitud.id }, attributes: ['accion'] })).map((h) => h.accion);
+  if (!puedeEliminarSolicitud(solicitud, usuario, acciones)) {
+    throw new ApiError(403, 'Solo puedes eliminar tus borradores y tus solicitudes enviadas que nadie ha aprobado todavía');
   }
 
   const otrosiIds = (solicitud.otrosis ?? []).map((o) => o.id);
@@ -892,6 +900,11 @@ async function remove(id, usuario) {
     await Memoria.destroy({ where: { solicitud_id: { [Op.in]: allIds } }, transaction });
     if (otrosiIds.length > 0) await Solicitud.destroy({ where: { id: { [Op.in]: otrosiIds } }, transaction });
     await solicitud.destroy({ transaction });
+    // Sus avisos ya no llevan a nada (2026-12-14), y el contador de su serie (y la de sus otrosís) vuelve al último
+    // número que sigue existiendo, para no dejar hueco si era la última.
+    await Notificacion.destroy({ where: { url: { [Op.in]: allIds.map((i) => `/solicitudes/${i}`) } }, transaction });
+    await ajustarContadorTrasEliminar(solicitud.consecutivo, solicitud.categoria, transaction);
+    for (const o of solicitud.otrosis ?? []) await ajustarContadorTrasEliminar(o.consecutivo, solicitud.categoria, transaction);
   });
 }
 

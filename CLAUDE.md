@@ -91,8 +91,12 @@ migración; **no** va en producción.
 - **Borradores sin número** (2026-12-14): un borrador nuevo no gasta consecutivo. La columna guarda un código temporal
   `BORR-…` (`consecutivoBorrador`) que la API devuelve como `null` (`consecutivoVisible`; la UI dice "Borrador"); el número
   real se asigna en `ENVIAR` (dentro de la transacción, después de las validaciones) o en `completarHistorico`. Sus archivos
-  esperan en `_Pendientes` de Drive hasta tener número. El solicitante puede eliminar sus propios borradores
-  (`puedeEliminar`); el admin, cualquier solicitud. Los borradores creados antes conservan el número que ya tenían.
+  esperan en `_Pendientes` de Drive hasta tener número. Los borradores viejos se quedaron sin número y las solicitudes no
+  completadas se renumeraron sin huecos con `scripts/renumerarConsecutivos.js` (2026-12-14; respaldo en Desktop\Backup).
+- **Eliminar** (`puedeEliminarSolicitud`, expuesto como `puedeEliminar`): el admin, cualquier solicitud; el solicitante,
+  sus borradores y sus solicitudes en el primer paso (ENVIADA o PENDIENTE_DIRECTOR_TECNICO) cuyo historial solo tiene
+  ENVIAR/REENVIAR/DEVOLVER (nadie la aprobó). Al eliminar se borran sus notificaciones y el contador de su serie vuelve al
+  último número que sigue existiendo (`ajustarContadorTrasEliminar`): si era la última, su número se reutiliza.
 - **Consecutivo de la orden** (`consecutivo_orden`, solo Directa): lo diligencia a mano el Gerente o el revisor de Compras en
   `PENDIENTE_GERENTE_COMPRAS` (`PUT /solicitudes/:id/consecutivo-orden`), es obligatorio para `APROBAR_GERENTE_COMPRAS`, no se
   puede repetir y es el "OC #" del PDF de la orden. En la app la solicitud se sigue identificando con `consecutivo`.

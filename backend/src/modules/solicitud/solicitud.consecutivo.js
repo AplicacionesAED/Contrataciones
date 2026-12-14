@@ -103,4 +103,41 @@ const consecutivoBorrador = () => `${PREFIJO_BORRADOR}${crypto.randomBytes(6).to
 const esConsecutivoBorrador = (c) => typeof c === 'string' && c.startsWith(PREFIJO_BORRADOR);
 const consecutivoVisible = (c) => (esConsecutivoBorrador(c) ? null : c ?? null);
 
-module.exports = { consecutivoBorrador, esConsecutivoBorrador, consecutivoVisible, TIPO_ABREV, abbreviate, normalizeFrenteName, buildConsecutivo, resolveConsecutivoAbbrs, generarConsecutivo };
+// "D-ODS-BK-ISLALAGUNA-007" -> { prefijo: "D-ODS-BK-ISLALAGUNA", numero: 7 } (null si no tiene esa forma).
+const RE_NUMERO = /^(.*)-(\d{3,})$/;
+function partirConsecutivo(consecutivo) {
+  const m = RE_NUMERO.exec(consecutivo ?? '');
+  return m ? { prefijo: m[1], numero: Number(m[2]) } : null;
+}
+
+// Prefijo -> clave de `contador_consecutivos`, la misma que arma generarConsecutivo:
+// "D-ODS-BK-ISLALAGUNA" -> "DIRECTA-ORDEN_SERVICIO-BK-ISLALAGUNA"; "ODS-BK-KALA1" -> "ORDEN_SERVICIO-BK-KALA1".
+const ABREV_A_TIPO = Object.fromEntries(Object.entries(TIPO_ABREV).map(([tipo, abrev]) => [abrev, tipo]));
+function claveContador(prefijo, categoria) {
+  const partes = prefijo.split('-');
+  if (categoria === 'DIRECTA') {
+    if (partes[0] !== 'D') return null;
+    partes.shift();
+  }
+  const tipo = ABREV_A_TIPO[partes[0]];
+  if (!tipo) return null;
+  return `${categoria === 'DIRECTA' ? 'DIRECTA-' : ''}${tipo}-${partes.slice(1).join('-')}`;
+}
+
+// Al eliminar una solicitud con número (2026-12-14), el contador de su serie vuelve al número más alto que sigue
+// existiendo: si era la última, el siguiente envío reutiliza su número y no queda hueco. Si había otras después, su
+// número queda libre en medio (no se reasigna). Llamar DESPUÉS de borrarla, dentro de la misma transacción.
+async function ajustarContadorTrasEliminar(consecutivo, categoria, transaction) {
+  const partes = partirConsecutivo(consecutivo);
+  const clave = partes && claveContador(partes.prefijo, categoria);
+  if (!clave) return;
+  const [filas] = await sequelize.query(
+    `SELECT consecutivo FROM solicitudes WHERE categoria = $1 AND consecutivo LIKE $2`,
+    { bind: [categoria, `${partes.prefijo.replace(/[\\%_]/g, '\\$&')}-%`], transaction }
+  );
+  const restantes = filas.map((f) => partirConsecutivo(f.consecutivo)).filter((p) => p && p.prefijo === partes.prefijo).map((p) => p.numero);
+  const ultimo = Math.max(0, ...restantes);
+  await sequelize.query(`UPDATE contador_consecutivos SET ultimo = $1 WHERE tipo = $2 AND ultimo > $1`, { bind: [ultimo, clave], transaction });
+}
+
+module.exports = { partirConsecutivo, claveContador, ajustarContadorTrasEliminar, consecutivoBorrador, esConsecutivoBorrador, consecutivoVisible, TIPO_ABREV, abbreviate, normalizeFrenteName, buildConsecutivo, resolveConsecutivoAbbrs, generarConsecutivo };
