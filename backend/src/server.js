@@ -5,6 +5,8 @@ const PORT = process.env.PORT || 3021;
 
 const server = app.listen(PORT, () => {
   console.log(`Backend Contrataciones escuchando en http://localhost:${PORT}`);
+  // Sincronización diaria de terceros desde SharePoint (ver modules/programador.js).
+  require('./modules/programador').iniciar();
 });
 
 // Sin esto, un puerto ocupado revienta con un stack trace confuso -- ver el

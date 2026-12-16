@@ -123,14 +123,19 @@ async function upsertTerceros(rows) {
   return { total: rows.length, errors: errores };
 }
 
+// La misma sincronización la usan el botón de Terceros y el programador diario (modules/programador.js).
+async function sincronizarTerceros() {
+  const token = await getAccessToken();
+  const siteId = await getSiteId(token);
+  const buffer = await downloadExcel(token, siteId);
+  const rows = parseExcel(buffer);
+  return upsertTerceros(rows);
+}
+
 const sincronizar = asyncHandler(async (req, res) => {
   let stats;
   try {
-    const token = await getAccessToken();
-    const siteId = await getSiteId(token);
-    const buffer = await downloadExcel(token, siteId);
-    const rows = parseExcel(buffer);
-    stats = await upsertTerceros(rows);
+    stats = await sincronizarTerceros();
   } catch (error) {
     console.error('[sync-sharepoint]', error);
     throw new ApiError(500, String(error));
@@ -138,4 +143,4 @@ const sincronizar = asyncHandler(async (req, res) => {
   ok(res, { message: `Sincronizados ${stats.total - stats.errors} registros. Errores: ${stats.errors}.`, ...stats });
 });
 
-module.exports = { sincronizar };
+module.exports = { sincronizar, sincronizarTerceros };

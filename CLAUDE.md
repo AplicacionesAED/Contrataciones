@@ -185,7 +185,8 @@ migración; **no** va en producción.
 
 - Datos de contacto los edita cualquier autenticado; el resto (`dd_*`, `tipoContrato`, `confidencialidad`) exige
   `editar_terceros`. **La debida diligencia no se gestiona aquí**: llega del sync de SharePoint (`tercero.sync.js`, upsert a
-  mano que **no pisa el `nit`**); la UI solo muestra el estado.
+  mano que **no pisa el `nit`**); la UI solo muestra el estado. Corre sola todos los días a las 08:00 de Bogotá
+  (`modules/programador.js`, mismo patrón que Cartera; `AUTO_SYNC_HORA`, `AUTO_SYNC=false` la apaga) y con el botón de Terceros.
 - `GET /terceros` suma `totalSolicitudes`, `valorContratado`, `ultimaSolicitud`, `datosFaltantes`; la ficha lista solo las
   solicitudes visibles para el usuario. Disponible para contratar = debida diligencia + confidencialidad + SAGRILAFT vigente.
 - Especialidades: `DELETE` no borra una en uso (409); se **fusiona** (`POST /especialidades/:id/fusionar`).
