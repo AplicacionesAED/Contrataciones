@@ -223,7 +223,13 @@ export function SolicitudFormV2({ tipoSolicitud, categoria, isEdit = false, init
       }
       void rol0;
     });
-    listTerceros(true).then((res) => setTerceros(res.data));
+    listTerceros(true).then((res) => {
+      // Al editar, el contratista de la solicitud entra a la lista aunque ya no tenga la debida diligencia aprobada
+      // (2026-12-16): si no aparecía, el cuadro comparativo se quedaba sin nombre de proveedor y, al guardar, perdía el
+      // proveedor y todos sus precios.
+      const actual = initialData?.tercero;
+      setTerceros(actual && !res.data.some((t) => t.id === actual.id) ? [...res.data, actual] : res.data);
+    });
   }, [usuario]);
 
   useEffect(() => {

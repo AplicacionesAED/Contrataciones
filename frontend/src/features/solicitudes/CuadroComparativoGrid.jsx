@@ -294,14 +294,16 @@ export function CuadroComparativoGrid({ value, onChange, nombreProveedor = '', n
 
   // Siempre exactamente un proveedor (el contratista del paso 1, con los porcentajes A.I.U. por defecto si es nuevo), al
   // menos una fila y una clave estable por fila. Todo en una sola actualización para no pisar al resto.
-  const necesitaNormalizar = !soloLectura && (!proveedor || proveedor.nombre !== nombreProveedor || proveedor.seleccionado !== true || value.proveedores.length !== 1 || items.length === 0 || items.some((it) => !it._k));
+  // Sin nombre de contratista (no cargó), se conserva el que ya tenía el proveedor: nunca se deja en blanco (2026-12-16).
+  const nombreFinal = nombreProveedor || proveedor?.nombre || '';
+  const necesitaNormalizar = !soloLectura && (!proveedor || proveedor.nombre !== nombreFinal || proveedor.seleccionado !== true || value.proveedores.length !== 1 || items.length === 0 || items.some((it) => !it._k));
   useEffect(() => {
     if (!necesitaNormalizar) return;
     const v = valueRef.current;
     const base = v.proveedores?.find((p) => p.seleccionado) ?? v.proveedores?.[0] ?? { clientId: (typeof crypto !== 'undefined' && crypto.randomUUID ? crypto.randomUUID() : `p-${Date.now()}`), ...aiuBase };
     const its = (v.items ?? []).map((it) => (it._k ? it : { ...it, _k: nuevaClave() }));
-    onChangeRef.current({ ...v, proveedores: [{ ...base, nombre: nombreProveedor, seleccionado: true }], items: its.length ? its : [itemVacio()] });
-  }, [necesitaNormalizar, nombreProveedor]);
+    onChangeRef.current({ ...v, proveedores: [{ ...base, nombre: nombreFinal, seleccionado: true }], items: its.length ? its : [itemVacio()] });
+  }, [necesitaNormalizar, nombreFinal]);
 
   // Transporte no lleva A.I.U.: los porcentajes se guardan en 0 (así el valor final, el detalle y el PDF coinciden). Al
   // pasar a otro tipo se restauran los de defecto; el efecto solo corre cuando cambia `sinAiu`, no pisa lo editado luego.

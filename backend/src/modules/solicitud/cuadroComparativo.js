@@ -21,6 +21,7 @@ const Solicitud = require('./solicitud.model');
 const CuadroComparativo = require('./cuadroComparativo.model');
 const CuadroComparativoProveedor = require('./cuadroComparativoProveedor.model');
 const CuadroComparativoItem = require('./cuadroComparativoItem.model');
+const Tercero = require('../tercero/tercero.model');
 const { getRolesPorCodigo } = require('../../utils/permisos');
 const { accionQueMeToca, puedeEditarSolicitud } = require('./solicitud.autorizacion');
 
@@ -86,12 +87,17 @@ const upsertCuadroComparativo = asyncHandler(async (req, res) => {
     // se crea uno por uno (no bulkCreate) porque necesitamos el id real de
     // CADA fila apenas se crea, no solo al final.
     const idPorClientId = {};
+    // Un proveedor sin nombre toma el del contratista de la solicitud (2026-12-16): antes se descartaba y con él todos los
+    // precios del cuadro, sin ningún error (pasó al editar una orden cuyo contratista no tenía la debida diligencia
+    // aprobada y por eso no aparecía en el formulario).
+    const nombreContratista = solicitud.tercero_id ? (await Tercero.findByPk(solicitud.tercero_id, { attributes: ['razon_social'], transaction }))?.razon_social : null;
     for (const [i, p] of proveedoresBody.entries()) {
-      if (!p.nombre || !p.nombre.trim()) continue;
+      const nombreProveedor = String(p.nombre ?? '').trim() || String(nombreContratista ?? '').trim();
+      if (!nombreProveedor) continue;
       const proveedorCreado = await CuadroComparativoProveedor.create(
         {
           cuadro_id: creado.id,
-          nombre: p.nombre.trim(),
+          nombre: nombreProveedor,
           seleccionado: Boolean(p.seleccionado),
           administracion_pct: Number(p.administracionPct) || 0,
           imprevisto_pct: Number(p.imprevistoPct) || 0,

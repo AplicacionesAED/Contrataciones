@@ -227,10 +227,12 @@ export function CuadroComparativoBuilder({ value, onChange, proveedorUnico = fal
   // `items.precios`.
   useEffect(() => {
     if (!proveedorUnico) return;
-    const yaListo = proveedores.length === 1 && proveedores[0].nombre === nombreProveedorUnico && proveedores[0].seleccionado === true;
+    // Sin nombre de contratista (no cargó), se conserva el que ya tenía el proveedor: nunca se deja en blanco (2026-12-16).
+    const nombre = nombreProveedorUnico || proveedores[0]?.nombre || '';
+    const yaListo = proveedores.length === 1 && proveedores[0].nombre === nombre && proveedores[0].seleccionado === true;
     if (yaListo) return;
     const base = proveedores.find((p) => p.seleccionado) ?? proveedores[0] ?? emptyProveedor();
-    onChange({ ...value, proveedores: [{ ...base, nombre: nombreProveedorUnico, seleccionado: true }] });
+    onChange({ ...value, proveedores: [{ ...base, nombre, seleccionado: true }] });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [proveedorUnico, nombreProveedorUnico, proveedores]);
 
