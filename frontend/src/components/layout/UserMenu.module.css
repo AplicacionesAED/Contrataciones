@@ -116,3 +116,66 @@
 .item:hover {
   background: var(--color-surface-sunken);
 }
+
+/* Pie del sidebar: la tarjeta del portal y la cuenta van juntas abajo. */
+.pie {
+  margin-top: auto;
+  display: flex;
+  flex-direction: column;
+}
+
+.portal {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 16px 0 12px;
+  padding: 10px;
+  border: 1px solid rgba(157, 180, 255, 0.35);
+  border-radius: 12px;
+  background: linear-gradient(135deg, rgba(59, 107, 255, 0.35), rgba(125, 92, 255, 0.25));
+  color: #fff;
+  text-decoration: none;
+  transition: background-color 150ms ease, border-color 150ms ease, filter 150ms ease;
+}
+
+.portal:hover {
+  border-color: rgba(157, 180, 255, 0.6);
+  filter: brightness(1.15);
+}
+
+.portal:focus-visible {
+  outline: 2px solid #9db4ff;
+  outline-offset: 2px;
+}
+
+.portalIcono {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  border-radius: 9px;
+  background: #fff;
+  color: #2f4fd8;
+}
+
+.portalTexto {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.portalTitulo {
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.portalSub {
+  font-size: 11px;
+  color: rgba(255, 255, 255, 0.7);
+}
+
+.portalFlecha {
+  flex: none;
+  margin-left: auto;
+}

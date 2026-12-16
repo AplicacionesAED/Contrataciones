@@ -1,6 +1,6 @@
 import { useRef, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { ChevronsUpDown, LayoutGrid, LogOut, User } from 'lucide-react';
+import { ArrowLeft, ChevronsUpDown, LayoutGrid, LogOut, User } from 'lucide-react';
 import { useAuth } from '../../auth/AuthContext.jsx';
 import styles from './UserMenu.module.css';
 
@@ -43,39 +43,54 @@ export function UserMenu() {
   const perfil = usuario.esAdmin ? 'Administrador' : nombrePerfil(usuario.roles?.[0]);
 
   return (
-    <div ref={containerRef} className={styles.container} onBlurCapture={closeIfFocusLeft}>
-      {open && (
-        <div className={styles.panel} role="menu">
-          <div className={styles.panelHeader}>
-            <span className={styles.panelName}>{usuario.nombre}</span>
-            <span className={styles.panelEmail}>{usuario.email}</span>
-          </div>
-          {conPortal && (
-            <a href="/" role="menuitem" className={styles.item}>
-              <LayoutGrid size={16} strokeWidth={1.75} aria-hidden="true" />
-              Portal AED
-            </a>
-          )}
-          <Link to="/perfil" role="menuitem" className={styles.item} onClick={() => setOpen(false)}>
-            <User size={16} strokeWidth={1.75} aria-hidden="true" />
-            Mi perfil
-          </Link>
-          <button type="button" role="menuitem" className={styles.item} onClick={handleLogout}>
-            <LogOut size={16} strokeWidth={1.75} aria-hidden="true" />
-            Cerrar sesión
-          </button>
-        </div>
+    <div className={styles.pie}>
+      {/* Acceso visible al portal, encima de la cuenta (solo detras del gateway, como el item "Portal AED" del menu). */}
+      {conPortal && (
+        <a href="/" className={styles.portal}>
+          <span className={styles.portalIcono} aria-hidden="true">
+            <LayoutGrid size={18} strokeWidth={1.75} />
+          </span>
+          <span className={styles.portalTexto}>
+            <span className={styles.portalTitulo}>Portal AED</span>
+            <span className={styles.portalSub}>Todas tus aplicaciones</span>
+          </span>
+          <ArrowLeft size={16} strokeWidth={1.75} aria-hidden="true" className={styles.portalFlecha} />
+        </a>
       )}
-      <button type="button" className={styles.trigger} aria-haspopup="menu" aria-expanded={open} onClick={() => setOpen((prev) => !prev)}>
-        <span className={styles.avatar} aria-hidden="true">
-          {initials(usuario.nombre)}
-        </span>
-        <span className={styles.texto}>
-          <span className={styles.name}>{usuario.nombre}</span>
-          {perfil && <span className={styles.rol}>{perfil}</span>}
-        </span>
-        <ChevronsUpDown size={16} strokeWidth={1.75} aria-hidden="true" className={styles.caret} />
-      </button>
+      <div ref={containerRef} className={styles.container} onBlurCapture={closeIfFocusLeft}>
+        {open && (
+          <div className={styles.panel} role="menu">
+            <div className={styles.panelHeader}>
+              <span className={styles.panelName}>{usuario.nombre}</span>
+              <span className={styles.panelEmail}>{usuario.email}</span>
+            </div>
+            {conPortal && (
+              <a href="/" role="menuitem" className={styles.item}>
+                <LayoutGrid size={16} strokeWidth={1.75} aria-hidden="true" />
+                Portal AED
+              </a>
+            )}
+            <Link to="/perfil" role="menuitem" className={styles.item} onClick={() => setOpen(false)}>
+              <User size={16} strokeWidth={1.75} aria-hidden="true" />
+              Mi perfil
+            </Link>
+            <button type="button" role="menuitem" className={styles.item} onClick={handleLogout}>
+              <LogOut size={16} strokeWidth={1.75} aria-hidden="true" />
+              Cerrar sesión
+            </button>
+          </div>
+        )}
+        <button type="button" className={styles.trigger} aria-haspopup="menu" aria-expanded={open} onClick={() => setOpen((prev) => !prev)}>
+          <span className={styles.avatar} aria-hidden="true">
+            {initials(usuario.nombre)}
+          </span>
+          <span className={styles.texto}>
+            <span className={styles.name}>{usuario.nombre}</span>
+            {perfil && <span className={styles.rol}>{perfil}</span>}
+          </span>
+          <ChevronsUpDown size={16} strokeWidth={1.75} aria-hidden="true" className={styles.caret} />
+        </button>
+      </div>
     </div>
   );
 }
