@@ -44,7 +44,7 @@ export function UserMenu() {
 
   return (
     <div className={styles.pie}>
-      {/* Acceso visible al portal, encima de la cuenta (solo detras del gateway, como el item "Portal AED" del menu). */}
+      {/* Acceso visible al portal, encima de la cuenta (solo detras del gateway). */}
       {conPortal && (
         <a href="/" className={styles.portal}>
           <span className={styles.portalIcono} aria-hidden="true">
@@ -64,12 +64,6 @@ export function UserMenu() {
               <span className={styles.panelName}>{usuario.nombre}</span>
               <span className={styles.panelEmail}>{usuario.email}</span>
             </div>
-            {conPortal && (
-              <a href="/" role="menuitem" className={styles.item}>
-                <LayoutGrid size={16} strokeWidth={1.75} aria-hidden="true" />
-                Portal AED
-              </a>
-            )}
             <Link to="/perfil" role="menuitem" className={styles.item} onClick={() => setOpen(false)}>
               <User size={16} strokeWidth={1.75} aria-hidden="true" />
               Mi perfil
