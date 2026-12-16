@@ -178,24 +178,14 @@ export function FrenteDetallePage() {
     }
   }
 
-  async function guardarUsuarios() {
-    setGuardando('usuarios');
-    setError(null);
-    try {
-      await setFrenteUsuarios(id, usuarioIds, categoriaTab);
-      cargar();
-    } catch (err) {
-      setError(err.message);
-    } finally {
-      setGuardando(null);
-    }
-  }
-
+  // Un solo botón guarda las personas del frente y los aprobadores de la pestaña activa (2026-12-16): con dos botones
+  // se podía guardar un aprobador sin guardar a esa persona en el frente, y entonces no veía las solicitudes.
   async function guardarAprobador() {
     const actual = aprobadores[categoriaTab];
     setGuardando('aprobador');
     setError(null);
     try {
+      await setFrenteUsuarios(id, usuarioIds, categoriaTab);
       // Manda TODOS los campos de SLOTS (ya 9, no 6) en vez de listarlos a
       // mano acá -- evita mantener la misma lista de nombres en dos
       // lugares (ver SLOTS más arriba).
@@ -308,11 +298,6 @@ export function FrenteDetallePage() {
       <Tarjeta
         titulo={`Personas del frente · ${etiquetaCategoria}`}
         ayuda="Solo ellas se pueden elegir como aprobadoras abajo."
-        accion={
-          <Button type="button" variant="secondary" onClick={guardarUsuarios} disabled={guardando === 'usuarios'}>
-            {guardando === 'usuarios' ? 'Guardando…' : 'Guardar personas'}
-          </Button>
-        }
       >
         <ChipsAgregar etiqueta={`Personas del frente (${etiquetaCategoria})`} opciones={usuarios.map((u) => ({ value: u.id, label: u.nombre }))} valor={usuarioIds} onChange={setUsuarioIds} textoAgregar="+ Agregar persona" vacio="Nadie asignado todavía." />
       </Tarjeta>
@@ -345,7 +330,7 @@ export function FrenteDetallePage() {
 
       <BarraAcciones izquierda={<span className={a.seccionAyuda}>Los cambios de {etiquetaCategoria} no afectan a {categoriaTab === 'DIRECTA' ? 'Indirectas' : 'Directas'}.</span>}>
         <Button type="button" variant="primary" onClick={guardarAprobador} disabled={guardando === 'aprobador'}>
-          {guardando === 'aprobador' ? 'Guardando…' : `Guardar aprobadores de ${etiquetaCategoria}`}
+          {guardando === 'aprobador' ? 'Guardando…' : `Guardar personas y aprobadores de ${etiquetaCategoria}`}
         </Button>
       </BarraAcciones>
     </div>
