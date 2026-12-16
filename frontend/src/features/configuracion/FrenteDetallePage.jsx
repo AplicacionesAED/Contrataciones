@@ -22,7 +22,9 @@ import { BackLink } from '../../components/ui/BackLink.jsx';
 import { Button } from '../../components/ui/Button.jsx';
 import { Field, TextInput, Select } from '../../components/ui/Field.jsx';
 import { Tabs } from '../../components/ui/Tabs.jsx';
-import { BarraAcciones, CabeceraFicha, ChipsAgregar, Pildora, Tarjeta, campoFicha } from '../../components/ui/Ficha.jsx';
+import { CheckboxListSelect } from '../../components/ui/CheckboxListSelect.jsx';
+import { CheckboxGroup } from '../../components/ui/CheckboxGroup.jsx';
+import { BarraAcciones, CabeceraFicha, Pildora, Tarjeta, campoFicha } from '../../components/ui/Ficha.jsx';
 import { iniciales } from './usuarioUtils.js';
 import { CargaDetalle, ErrorCarga, RegistroNoEncontrado } from '../../components/estados/index.js';
 import p from '../../components/ui/Pagina.module.css';
@@ -86,14 +88,31 @@ const SLOTS = [
 ];
 
 // Un slot de AprobadorFrente califica a alguien por persona especifica O por rol de sistema. `rolOpciones` viene
-// de la tabla real (GET /roles), no de un mapa fijo. Rediseno 2026-12-02: una fila por paso con las personas y los roles en chips.
-function FilaSlot({ numero, label, usuarios, slot, rolOpciones, onChangeUsuarios, onChangeRoles }) {
+// de la tabla real (GET /roles), no de un mapa fijo. 2026-12-16: vuelve la forma de antes del rediseño (lista con
+// buscador y casillas para las personas, casillas para los roles), dentro del diseño nuevo de tarjetas.
+function SelectorUsuarios({ label, usuarios, seleccionados, onChange }) {
   return (
-    <div className={a.slotFila}>
-      <span className={a.slotNumero}>{numero}</span>
-      <strong className={a.slotNombre}>{label}</strong>
-      <ChipsAgregar etiqueta={`Personas de ${label}`} opciones={usuarios.map((u) => ({ value: u.id, label: u.nombre }))} valor={slot.usuarios} onChange={onChangeUsuarios} textoAgregar="+ Persona" vacio="Nadie en particular" />
-      <ChipsAgregar etiqueta={`Roles de ${label}`} opciones={rolOpciones} valor={slot.roles} onChange={onChangeRoles} textoAgregar="+ Rol" vacio="Sin rol" prefijo="o cualquier " />
+    <div>
+      <p className={a.campoEtiqueta}>{label}</p>
+      <CheckboxListSelect
+        searchPlaceholder="Buscar usuario..."
+        options={usuarios.map((u) => ({ id: u.id, label: u.nombre }))}
+        selectedIds={seleccionados}
+        onChange={onChange}
+      />
+    </div>
+  );
+}
+
+function SelectorSlot({ numero, label, usuarios, slot, rolOpciones, onChangeUsuarios, onChangeRoles }) {
+  return (
+    <div className={a.slotBloque}>
+      <p className={a.slotCabecera}>
+        <span className={a.slotNumero}>{numero}</span>
+        <span className={a.slotNombre}>{label}</span>
+      </p>
+      <SelectorUsuarios label="Personas" usuarios={usuarios} seleccionados={slot.usuarios} onChange={onChangeUsuarios} />
+      <CheckboxGroup label="O cualquiera con estos roles" options={rolOpciones} value={slot.roles} onChange={onChangeRoles} />
     </div>
   );
 }
@@ -299,7 +318,7 @@ export function FrenteDetallePage() {
         titulo={`Personas del frente · ${etiquetaCategoria}`}
         ayuda="Solo ellas se pueden elegir como aprobadoras abajo."
       >
-        <ChipsAgregar etiqueta={`Personas del frente (${etiquetaCategoria})`} opciones={usuarios.map((u) => ({ value: u.id, label: u.nombre }))} valor={usuarioIds} onChange={setUsuarioIds} textoAgregar="+ Agregar persona" vacio="Nadie asignado todavía." />
+        <SelectorUsuarios label="Personas" usuarios={usuarios} seleccionados={usuarioIds} onChange={setUsuarioIds} />
       </Tarjeta>
 
       <Tarjeta titulo={`Aprobadores · ${etiquetaCategoria}`} ayuda="Cada paso lo ejecuta una persona elegida, cualquiera con el rol marcado, o ambos.">
@@ -313,7 +332,7 @@ export function FrenteDetallePage() {
             const rolActual = rolesPorCodigo[codigo] ?? codigo;
             const usuariosElegibles = usuarios.filter((u) => (usuarioIds.includes(u.id) && (u.roles ?? []).includes(rolActual)) || slot.usuarios.includes(u.id));
             return (
-              <FilaSlot
+              <SelectorSlot
                 key={campo}
                 numero={index + 1}
                 label={labelEfectivo}

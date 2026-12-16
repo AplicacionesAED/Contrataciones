@@ -298,7 +298,7 @@
   outline-offset: 2px;
 }
 
-/* Frente y aprobadores: datos en una fila y un paso de aprobacion por fila (numero, paso, personas, roles). */
+/* Frente y aprobadores: datos en una fila y un bloque por paso de aprobacion (personas con buscador, roles en casillas). */
 .datosFrente {
   display: grid;
   grid-template-columns: 2fr 2fr 1fr auto;
@@ -309,15 +309,32 @@
 .slots {
   display: flex;
   flex-direction: column;
+  gap: 12px;
 }
 
-.slotFila {
-  display: grid;
-  grid-template-columns: 28px minmax(160px, 1fr) minmax(0, 1.4fr) minmax(0, 1.2fr);
+.slotBloque {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 14px;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+}
+
+.slotCabecera {
+  margin: 0;
+  display: flex;
   align-items: center;
-  gap: 12px;
-  padding: 12px 0;
-  border-top: 1px solid var(--color-border);
+  gap: 10px;
+}
+
+.campoEtiqueta {
+  margin: 0 0 6px;
+  font-size: var(--text-label-size);
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: var(--text-label-tracking);
+  color: var(--color-ink-secondary);
 }
 
 .slotNumero {
@@ -340,11 +357,5 @@
 @media (max-width: 1100px) {
   .datosFrente {
     grid-template-columns: 1fr 1fr;
-  }
-  .slotFila {
-    grid-template-columns: 28px 1fr;
-  }
-  .slotFila > :nth-child(n + 3) {
-    grid-column: 2;
   }
 }
