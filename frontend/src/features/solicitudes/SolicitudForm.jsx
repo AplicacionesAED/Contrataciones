@@ -26,6 +26,7 @@ import { Combobox } from '../../components/ui/Combobox.jsx';
 import styles from './Solicitudes.module.css';
 import f from './Formulario.module.css';
 import v from './FormularioV2.module.css';
+import { useReflejarVista } from '../../hooks/useVistaEnUrl';
 
 // Fieles a como se veía "Formato de Solicitud" en la app original -- ver
 // CLAUDE.md 2026-09-09 ("Formato de Solicitud restaurado"). Solo son texto
@@ -200,6 +201,9 @@ export function SolicitudForm({ tipoSolicitud, categoria, isEdit = false, initia
   // reintento dejaba un borrador duplicado.
   const [idCreado, setIdCreado] = useState(null);
   const [pasoKey, setPasoKey] = useState('quien');
+  // El paso se refleja en la direccion (?paso=) para que el panel de Uso del portal sepa en cual se trabaja; no se lee al
+  // entrar: el formulario siempre arranca en el primero.
+  useReflejarVista(pasoKey, 'quien', 'paso');
   const [visitados, setVisitados] = useState(() => new Set(['quien']));
 
   useEffect(() => {

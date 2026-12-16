@@ -42,6 +42,7 @@ import { Button } from '../../components/ui/Button.jsx';
 import styles from './Solicitudes.module.css';
 import b from './Bandeja.module.css';
 import d from './Detalle.module.css';
+import { leerVista, useReflejarVista } from '../../hooks/useVistaEnUrl';
 
 // Mismos 6 campos de archivo que el original mostraba en "Documentos
 // Adjuntos" -- archivoGeneradorGastos/archivoEvaluacionInicial nunca se
@@ -84,7 +85,8 @@ export function SolicitudDetallePage() {
   // calcularTotalesProveedor) -- null hasta que el usuario elige una,
   // entonces cae al primer proveedor.
   const [ccTab, setCcTab] = useState(null);
-  const [seccion, setSeccion] = useState('resumen');
+  const [seccion, setSeccion] = useState(() => leerVista(['resumen', 'cuadro', 'memoria', 'cronograma', 'documentos', 'historial'], 'resumen'));
+  useReflejarVista(seccion, 'resumen');
 
   // "Generar Documento" produce cosas distintas según categoría -- pedido
   // explícito del usuario ("de momento solo aplícalo en directos"):

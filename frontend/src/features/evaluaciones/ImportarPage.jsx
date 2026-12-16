@@ -1,5 +1,4 @@
 // Importación de evaluaciones en dos pasos (de la app Evaluaciones; en Contratación ya no se importan contratos ni proveedores): el archivo se lee y se previsualiza (no se guarda nada) y luego se aplica lo revisado.
-import { useState } from 'react';
 import { importacionesApi } from '../../api/evaluaciones.js';
 import { useCarga } from './comunes/hooks.js';
 import { fechaHora } from './comunes/formato.js';
@@ -7,6 +6,7 @@ import { ImportarHistorico, ImportarMensual, ImportarPdf, TituloPaso } from './I
 import { BackLink } from '../../components/ui/BackLink.jsx';
 import p from '../../components/ui/Pagina.module.css';
 import s from './Importar.module.css';
+import { useVistaEnUrl } from '../../hooks/useVistaEnUrl';
 
 const SECCIONES = [
   { clave: 'mensual', detalle: 'Seguimientos por pestaña', titulo: 'Informe mensual', ayuda: 'Libro con una hoja por obra: OBRA/ETAPA, FECHA y la tabla de contratistas con sus 6 calificaciones de 1 a 5. Cada fila se registra como una evaluación de seguimiento y se valida contra el total del archivo (columna K).', Componente: ImportarMensual },
@@ -17,7 +17,7 @@ const SECCIONES = [
 const TIPOS_HISTORIAL = { INFORME_MENSUAL: 'Informe mensual', PDF: 'PDF', HISTORICO: 'Base histórica' };
 
 export default function ImportarPage() {
-  const [seccion, setSeccion] = useState('mensual');
+  const [seccion, setSeccion] = useVistaEnUrl(['mensual', 'pdf', 'historico'], 'mensual');
   const historial = useCarga(() => importacionesApi.historial(), []);
   const actual = SECCIONES.find((x) => x.clave === seccion);
   const Componente = actual.Componente;
