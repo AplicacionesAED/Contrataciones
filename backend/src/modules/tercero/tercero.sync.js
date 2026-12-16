@@ -74,28 +74,53 @@ function parseExcelDate(raw) {
   return null;
 }
 
+// Los encabezados se buscan en las primeras filas (2026-12-16): el 10 dic alguien insertó una fila de título arriba de
+// ellos y, como se leían siempre de la fila 1, el sync pasó a leer 0 terceros sin ningún error.
+function filaDeEncabezados(ws) {
+  const primeras = XLSX.utils.sheet_to_json(ws, { header: 1, defval: null, blankrows: true }).slice(0, 30);
+  const i = primeras.findIndex((fila) => fila.some((celda) => String(celda ?? '').trim().toUpperCase() === 'CONTRATISTA'));
+  if (i === -1) throw new Error('El Excel de debida diligencia no tiene la columna CONTRATISTA en sus primeras 30 filas: revisar la hoja.');
+  const inicio = XLSX.utils.decode_range(ws['!ref']).s.r;
+  return inicio + i;
+}
+
 function parseExcel(buffer) {
   const wb = XLSX.read(buffer, { type: 'buffer', cellDates: true });
   const ws = wb.Sheets[wb.SheetNames[0]];
-  const rows = XLSX.utils.sheet_to_json(ws, { defval: null });
+  const rows = XLSX.utils.sheet_to_json(ws, { defval: null, range: filaDeEncabezados(ws) });
 
-  return rows
-    .filter((row) => row['CONTRATISTA'])
+  const parsed = rows
+    .filter((row) => String(row['CONTRATISTA'] ?? '').trim())
     .map((row) => {
-      const solicitudDate = parseExcelDate(row['SOLICITUD']);
+      const solicitudDate = parseExcelDate(row['SOLICITUD'] ?? row['SOLICITUD1']);
       const fechaVencimientoSagrilaft = solicitudDate ? new Date(solicitudDate.getTime() + 365 * 24 * 60 * 60 * 1000) : null;
 
       return {
+        solicitudDate,
         razonSocial: String(row['CONTRATISTA'] ?? '').trim(),
         tipoContrato: String(row['AREA'] ?? '').trim().toUpperCase(),
         // La hoja renombró estas columnas a "DD" y "AC" -- se mantiene el
         // nombre viejo como respaldo por si se vuelve a renombrar (mismo
         // gotcha ya pisado una vez en la app original).
-        aprobadoDD: Boolean(row['DD'] ?? row['DEBIDA DILIGENCIA']),
-        confidencialidad: Boolean(row['AC'] ?? row['CONFIDENCIALIDAD']),
+        // Desde el 10 dic 2026 la hoja tiene un bloque por empresa (DD1/AC1/SOLICITUD1 = 1. Barlovento del mar, DD2… =
+        // 2. aed, etc.). Se lee el bloque 1, que conserva los datos de las columnas de antes (decisión del usuario,
+        // 2026-12-16; las demás empresas tienen pocos terceros por ahora).
+        aprobadoDD: Boolean(row['DD'] ?? row['DD1'] ?? row['DEBIDA DILIGENCIA']),
+        confidencialidad: Boolean(row['AC'] ?? row['AC1'] ?? row['CONFIDENCIALIDAD']),
         fechaVencimientoSagrilaft,
       };
     });
+  if (parsed.length === 0) throw new Error('El Excel de debida diligencia no trajo ningún tercero: revisar la hoja.');
+
+  // Un nombre repetido se queda con la fila de solicitud más reciente (2026-12-16): con dos filas iguales, el upsert en
+  // paralelo dejaba cualquiera de las dos (pasó con una fila vieja de 2025 renombrada, que quitó la aprobación a un
+  // contratista aprobado). Empate: gana la que esté más abajo en la hoja.
+  const porNombre = new Map();
+  for (const row of parsed) {
+    const previa = porNombre.get(row.razonSocial);
+    if (!previa || (row.solicitudDate?.getTime() ?? -Infinity) >= (previa.solicitudDate?.getTime() ?? -Infinity)) porNombre.set(row.razonSocial, row);
+  }
+  return [...porNombre.values()].map(({ solicitudDate, ...row }) => row); // eslint-disable-line no-unused-vars
 }
 
 // OJO: no se usa Tercero.upsert() a secas -- ese método aplica el MISMO
@@ -143,4 +168,4 @@ const sincronizar = asyncHandler(async (req, res) => {
   ok(res, { message: `Sincronizados ${stats.total - stats.errors} registros. Errores: ${stats.errors}.`, ...stats });
 });
 
-module.exports = { sincronizar, sincronizarTerceros };
+module.exports = { sincronizar, sincronizarTerceros, parseExcel };
