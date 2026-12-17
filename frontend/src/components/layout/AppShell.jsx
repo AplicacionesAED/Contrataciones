@@ -1,7 +1,7 @@
 // Marco de la app (rediseño 2026-12-02, mockups aprobados; mismo marco que SIGER y Evaluaciones): menu lateral plano con el logo,
 // encabezado con buscador (Ctrl K), campana de notificaciones y el boton "Nueva solicitud", y la cuenta al pie del menu. Las
-// entradas salen de MENU (utils/navModulos.jsx), filtradas por permiso. En pantallas angostas, y siempre en las de trabajo denso
-// (importar historico), el menu se abre encima del contenido con el boton ☰.
+// entradas salen de MENU (utils/navModulos.jsx), filtradas por permiso. En pantallas angostas el menu se abre encima del
+// contenido con el boton ☰; en las demas queda fijo en todas las pantallas (2026-12-17).
 import { useEffect, useState } from 'react';
 import { Link, NavLink, Outlet, useLocation } from 'react-router-dom';
 import { ReactLenis } from 'lenis/react';
@@ -17,13 +17,6 @@ import { NotificacionesBell } from './NotificacionesBell.jsx';
 import { Buscador } from './Buscador.jsx';
 import styles from './AppShell.module.css';
 
-// Pantallas de trabajo denso: el menu se oculta para ganar ancho (importar historico, que aun no se redisena). El detalle, los
-// workflows y los formularios de crear y editar ya van centrados con el menu fijo (2026-12-02).
-const RUTAS_SIN_SIDEBAR = [
-  /^\/solicitudes-(directas|indirectas)\/importar-historico$/,
-  /^\/solicitudes\/importar-historico$/,
-];
-
 const CADA_DOS_MINUTOS = 120000;
 const enRuta = (pathname, base) => (base === '/' ? pathname === '/' : pathname === base || pathname.startsWith(`${base}/`));
 
@@ -32,7 +25,6 @@ export function AppShell() {
   const { usuario } = useAuth();
   const [menuAbierto, setMenuAbierto] = useState(false);
   const [porAtender, setPorAtender] = useState({});
-  const sinSidebar = RUTAS_SIN_SIDEBAR.some((re) => re.test(location.pathname));
 
   const permitido = (d) => (d.soloAdmin ? usuario?.esAdmin : !d.permiso || usuario?.esAdmin || usuarioTienePermiso(usuario, d.permiso));
   const bloques = MENU.map((bloque) =>
@@ -89,7 +81,7 @@ export function AppShell() {
   const nueva = categoriaNueva ? `/solicitudes-${categoriaNueva}/nueva` : null;
 
   return (
-    <div className={`${styles.shell} ${sinSidebar ? styles.sinSidebar : ''}`}>
+    <div className={styles.shell}>
       <button type="button" className={`${styles.backdrop} ${menuAbierto ? styles.backdropAbierto : ''}`} aria-label="Cerrar menú" tabIndex={menuAbierto ? 0 : -1} onClick={() => setMenuAbierto(false)} />
       <aside className={`${styles.sidebar} ${menuAbierto ? styles.sidebarAbierto : ''}`}>
         <div className={styles.brand}>

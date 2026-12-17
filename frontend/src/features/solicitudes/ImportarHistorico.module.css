@@ -1,0 +1,46 @@
+/* Importar otrosí o trámite histórico (rediseño 2026-12-17): opciones elegibles con el mismo aspecto que la lista de contratos de
+   OtrosiForm (FormularioV2 .otrosiContrato), en rejilla. */
+.opciones {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+  gap: 8px;
+}
+
+.opcion {
+  grid-template-columns: 20px minmax(0, 1fr);
+  cursor: pointer;
+}
+
+.opcionTexto {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.opcionTitulo {
+  font-weight: 600;
+  color: var(--color-ink);
+}
+
+.opcionDesc {
+  color: var(--color-ink-secondary);
+  font-size: var(--text-data-size);
+}
+
+.listaContratos {
+  max-height: 280px;
+  overflow-y: auto;
+}
+
+.fechas {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+  gap: var(--space-md);
+}
+
+.error {
+  margin: 0;
+  color: var(--color-danger-ink);
+  font-size: var(--text-data-size);
+}

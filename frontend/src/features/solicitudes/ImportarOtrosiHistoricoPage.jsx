@@ -14,17 +14,23 @@
 // viejo), sigue viviendo en /solicitudes/importar-historico, enlazada desde
 // OtrosiForm.jsx, y sigue preguntando Directa/Indirecta acá (no tiene una
 // entrada categoria-scoped propia).
+//
+// Rediseño 2026-12-17: tarjetas, buscador de contrato y panel "Lo que falta" como OtrosiForm (FormularioV2), y el menú lateral
+// fijo como el resto de la app. Los valores en pesos usan los separadores de miles (soloDigitos/formatearMiles).
 import { useEffect, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { Search, ChevronRight } from 'lucide-react';
+import { Search } from 'lucide-react';
 import { listFrentes } from '../../api/frentes.js';
 import { listTerceros } from '../../api/terceros.js';
 import { listSolicitudes, importarHistorico } from '../../api/solicitudes.js';
-import { numeroALetras, TIPO_SOLICITUD_LABELS, categoriaSlug } from '../../utils/solicitudes.js';
+import { numeroALetras, TIPO_SOLICITUD_LABELS, CATEGORIA_LABELS, categoriaSlug, formatCurrency, soloDigitos, formatearMiles } from '../../utils/solicitudes.js';
 import { BackLink } from '../../components/ui/BackLink.jsx';
 import { Button } from '../../components/ui/Button.jsx';
 import { Field, TextInput, Select } from '../../components/ui/Field.jsx';
 import styles from './Solicitudes.module.css';
+import f from './Formulario.module.css';
+import v from './FormularioV2.module.css';
+import h from './ImportarHistorico.module.css';
 
 const TIPOS_CONTRATO = ['TRAMITE_CUENTA', 'TRAMITE_FACTURAS', 'TRAMITE_CUENTAS_RECURRENTES', 'TRAMITE_CUENTAS_OCASIONALES', 'TRAMITE_BONIFICACIONES_COMISIONES'];
 const TIPOS_OTROSI = ['OTROSI_TIEMPO', 'OTROSI_TIEMPO_CANTIDAD'];
@@ -147,164 +153,198 @@ export function ImportarOtrosiHistoricoPage() {
     }
   }
 
+  const opcion = (activa) => `${v.otrosiContrato} ${h.opcion} ${activa ? v.otrosiContratoActivo : ''}`;
+  const volver = () => navigate(categoria ? `/solicitudes-${categoriaSlug(categoria)}` : '/');
+  const fechas = (
+    <div className={h.fechas}>
+      <Field label="Fecha de inicio" required error={errores.fechaInicio}>
+        {(p) => <TextInput {...p} type="date" value={fechaInicio} onChange={(e) => setFechaInicio(e.target.value)} />}
+      </Field>
+      <Field label="Fecha de fin" required error={errores.fechaFin}>
+        {(p) => <TextInput {...p} type="date" value={fechaFin} onChange={(e) => setFechaFin(e.target.value)} />}
+      </Field>
+    </div>
+  );
+  const pendientes =
+    modo === 'CONTRATO'
+      ? [['Directa o indirecta', Boolean(categoria)], ['Tipo de trámite', Boolean(tipoContrato)], ['Frente', Boolean(frenteId)], ['Tercero', Boolean(terceroId)], ['Fechas de inicio y fin', Boolean(fechaInicio && fechaFin)]]
+      : [
+          ['Directa o indirecta', Boolean(categoria)],
+          ['Contrato base', Boolean(padreSeleccionado)],
+          ['Número de otrosí', Boolean(numeroOtrosi)],
+          ...(tipoOtrosi === 'OTROSI_TIEMPO_CANTIDAD' ? [['Nuevo valor del contrato', Boolean(valorFinal)]] : []),
+          ['Fechas de inicio y fin', Boolean(fechaInicio && fechaFin)],
+        ];
+
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: 'var(--space-lg)' }}>
+    <form className={v.pagina} onSubmit={handleSubmit} style={{ display: 'flex', flexDirection: 'column', gap: 'var(--space-lg)' }}>
       <BackLink to={categoria ? `/solicitudes-${categoriaSlug(categoria)}` : '/'}>Solicitudes</BackLink>
-      <div>
-        <h1 className={styles.title}>Importar otrosí o trámite histórico</h1>
-        <p style={{ margin: '4px 0 0', color: 'var(--color-ink-muted)' }}>
-          Registra un otrosí de un contrato que ya existe en el sistema, o un trámite anterior a este sistema (Cuenta, Facturas, etc.), ya completado.
-        </p>
-      </div>
+      <h1 className={styles.title}>Importar otrosí o trámite histórico</h1>
+      <p className={v.subtitulo}>
+        Registra un otrosí de un contrato que ya existe en el sistema, o un trámite anterior a este sistema (Cuenta, Facturas, etc.), ya completado.
+      </p>
 
       {error && <p className={styles.errorBanner}>{error}</p>}
 
-      <div className={styles.section}>
-        <h2 className={styles.sectionTitle}>¿Directa o indirecta?</h2>
-        <div className={styles.tipoPicker}>
-          <button type="button" className={styles.tipoCard} style={categoria === 'DIRECTA' ? { borderColor: 'var(--color-primary)', background: 'var(--color-surface-sunken)' } : undefined} onClick={() => setCategoria('DIRECTA')}>
-            <span className={styles.tipoCardTitle}>Directa</span>
-          </button>
-          <button type="button" className={styles.tipoCard} style={categoria === 'INDIRECTA' ? { borderColor: 'var(--color-primary)', background: 'var(--color-surface-sunken)' } : undefined} onClick={() => setCategoria('INDIRECTA')}>
-            <span className={styles.tipoCardTitle}>Indirecta</span>
-          </button>
-        </div>
-        {errores.categoria && <p style={{ color: 'var(--color-danger-ink)', fontSize: 'var(--text-data-size)', marginTop: 4 }}>{errores.categoria}</p>}
-      </div>
+      <div className={v.cuerpo}>
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 'var(--space-md)' }}>
+          <section className={v.otrosiCard}>
+            <h2 className={v.otrosiTitulo}>¿Directa o indirecta?</h2>
+            <div className={h.opciones} role="radiogroup" aria-label="Categoría">
+              {['DIRECTA', 'INDIRECTA'].map((c) => (
+                <label key={c} className={opcion(categoria === c)}>
+                  <input type="radio" name="categoria" className={v.otrosiRadio} checked={categoria === c} onChange={() => setCategoria(c)} />
+                  <span className={h.opcionTexto}>
+                    <span className={h.opcionTitulo}>{CATEGORIA_LABELS[c]}</span>
+                  </span>
+                </label>
+              ))}
+            </div>
+            {errores.categoria && <p className={h.error}>{errores.categoria}</p>}
+          </section>
 
-      <div className={styles.section}>
-        <h2 className={styles.sectionTitle}>¿Qué vas a importar?</h2>
-        <div className={styles.tipoPicker}>
-          <button type="button" className={styles.tipoCard} style={modo === 'OTROSI' ? { borderColor: 'var(--color-primary)', background: 'var(--color-surface-sunken)' } : undefined} onClick={() => setModo('OTROSI')}>
-            <span className={styles.tipoCardTitle}>Un otrosí de un contrato existente</span>
-            <span className={styles.tipoCardDesc}>El contrato ya está en el sistema (nativo o importado).</span>
-          </button>
-          <button type="button" className={styles.tipoCard} style={modo === 'CONTRATO' ? { borderColor: 'var(--color-primary)', background: 'var(--color-surface-sunken)' } : undefined} onClick={() => setModo('CONTRATO')}>
-            <span className={styles.tipoCardTitle}>Un trámite original</span>
-            <span className={styles.tipoCardDesc}>Trámite de cuenta, facturas u otro trámite sin formulario propio.</span>
-          </button>
-        </div>
-      </div>
+          <section className={v.otrosiCard}>
+            <h2 className={v.otrosiTitulo}>¿Qué vas a importar?</h2>
+            <div className={h.opciones} role="radiogroup" aria-label="Qué vas a importar">
+              {[
+                ['OTROSI', 'Un otrosí de un contrato existente', 'El contrato ya está en el sistema (nativo o importado).'],
+                ['CONTRATO', 'Un trámite original', 'Trámite de cuenta, facturas u otro trámite sin formulario propio.'],
+              ].map(([m, titulo, desc]) => (
+                <label key={m} className={opcion(modo === m)}>
+                  <input type="radio" name="modo" className={v.otrosiRadio} checked={modo === m} onChange={() => setModo(m)} />
+                  <span className={h.opcionTexto}>
+                    <span className={h.opcionTitulo}>{titulo}</span>
+                    <span className={h.opcionDesc}>{desc}</span>
+                  </span>
+                </label>
+              ))}
+            </div>
+          </section>
 
-      {modo === 'CONTRATO' ? (
-        <form className={styles.section} onSubmit={handleSubmit}>
-          <Field label="Tipo" required error={errores.tipoContrato}>
-            {(p) => (
-              <Select {...p} value={tipoContrato} onChange={(e) => setTipoContrato(e.target.value)}>
-                <option value="">Selecciona un tipo</option>
-                {TIPOS_CONTRATO.map((t) => (
-                  <option key={t} value={t}>{TIPO_SOLICITUD_LABELS[t] ?? t}</option>
-                ))}
-              </Select>
-            )}
-          </Field>
-          <Field label="Frente" required error={errores.frenteId}>
-            {(p) => (
-              <Select {...p} value={frenteId} onChange={(e) => setFrenteId(e.target.value)}>
-                <option value="">Selecciona un frente</option>
-                {frentes.map((f) => (
-                  <option key={f.id} value={f.id}>{f.nombre} — {f.proyecto?.nombre}</option>
-                ))}
-              </Select>
-            )}
-          </Field>
-          <Field label="Tercero" required error={errores.terceroId}>
-            {(p) => (
-              <Select {...p} value={terceroId} onChange={(e) => setTerceroId(e.target.value)}>
-                <option value="">Selecciona un tercero</option>
-                {terceros.map((t) => (
-                  <option key={t.id} value={t.id}>{t.razonSocial} — {t.nit}</option>
-                ))}
-              </Select>
-            )}
-          </Field>
-          <Field label="Valor final (COP)">
-            {(p) => <TextInput {...p} inputMode="numeric" value={valorFinal} onChange={(e) => setValorFinal(e.target.value.replace(/\D/g, ''))} />}
-          </Field>
-          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 'var(--space-md)' }}>
-            <Field label="Fecha de inicio" required error={errores.fechaInicio}>
-              {(p) => <TextInput {...p} type="date" value={fechaInicio} onChange={(e) => setFechaInicio(e.target.value)} />}
-            </Field>
-            <Field label="Fecha de fin" required error={errores.fechaFin}>
-              {(p) => <TextInput {...p} type="date" value={fechaFin} onChange={(e) => setFechaFin(e.target.value)} />}
-            </Field>
-          </div>
-
-          <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 'var(--space-sm)', borderTop: '1px solid var(--color-border)', paddingTop: 'var(--space-lg)' }}>
-            <Button type="button" variant="secondary" disabled={enviando} onClick={() => navigate(categoria ? `/solicitudes-${categoriaSlug(categoria)}` : '/')}>Cancelar</Button>
-            <Button type="submit" disabled={enviando}>{enviando ? 'Importando…' : 'Importar'}</Button>
-          </div>
-        </form>
-      ) : (
-        <form className={styles.section} onSubmit={handleSubmit}>
-          <div>
-            <p style={{ fontSize: 'var(--text-label-size)', fontWeight: 600, margin: '0 0 6px' }}>Contrato base <span style={{ color: 'var(--color-danger-ink)' }}>*</span></p>
-            {padreSeleccionado ? (
-              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', border: '1px solid var(--color-border)', borderRadius: 'var(--radius-sm)', padding: '8px 12px', background: 'var(--color-surface-sunken)' }}>
-                <div>
-                  <p style={{ margin: 0, fontFamily: 'monospace', fontWeight: 600 }}>{padreSeleccionado.consecutivo}</p>
-                  <p style={{ margin: 0, fontSize: 'var(--text-label-size)', color: 'var(--color-ink-muted)' }}>{padreSeleccionado.tercero?.razonSocial ?? '—'}</p>
-                </div>
-                <button type="button" onClick={() => setPadreSeleccionado(null)} style={{ border: 'none', background: 'none', color: 'var(--color-primary)', cursor: 'pointer', fontSize: 'var(--text-label-size)' }}>Cambiar</button>
+          {modo === 'CONTRATO' ? (
+            <section className={v.otrosiCard}>
+              <h2 className={v.otrosiTitulo}>Datos del trámite</h2>
+              <Field label="Tipo" required error={errores.tipoContrato}>
+                {(p) => (
+                  <Select {...p} value={tipoContrato} onChange={(e) => setTipoContrato(e.target.value)}>
+                    <option value="">Selecciona un tipo</option>
+                    {TIPOS_CONTRATO.map((t) => (
+                      <option key={t} value={t}>{TIPO_SOLICITUD_LABELS[t] ?? t}</option>
+                    ))}
+                  </Select>
+                )}
+              </Field>
+              <Field label="Frente" required error={errores.frenteId}>
+                {(p) => (
+                  <Select {...p} value={frenteId} onChange={(e) => setFrenteId(e.target.value)}>
+                    <option value="">Selecciona un frente</option>
+                    {frentes.map((fr) => (
+                      <option key={fr.id} value={fr.id}>{fr.nombre} — {fr.proyecto?.nombre}</option>
+                    ))}
+                  </Select>
+                )}
+              </Field>
+              <Field label="Tercero" required error={errores.terceroId}>
+                {(p) => (
+                  <Select {...p} value={terceroId} onChange={(e) => setTerceroId(e.target.value)}>
+                    <option value="">Selecciona un tercero</option>
+                    {terceros.map((t) => (
+                      <option key={t.id} value={t.id}>{t.razonSocial} — {t.nit}</option>
+                    ))}
+                  </Select>
+                )}
+              </Field>
+              <Field label="Valor final (COP)">
+                {(p) => <TextInput {...p} inputMode="numeric" value={formatearMiles(valorFinal)} onChange={(e) => setValorFinal(soloDigitos(e.target.value))} placeholder="Ej: 15.000.000" />}
+              </Field>
+              {fechas}
+            </section>
+          ) : (
+            <section className={v.otrosiCard}>
+              <div>
+                <h2 className={v.otrosiTitulo}>Contrato base</h2>
+                <p className={v.otrosiAyuda}>{categoria ? 'Solo aparecen contratos completados de esta categoría. Las órdenes de servicio no admiten otrosí.' : 'Elige primero si es directa o indirecta.'}</p>
               </div>
-            ) : (
-              <div className={styles.card}>
-                <div style={{ padding: 8, borderBottom: '1px solid var(--color-border)', position: 'relative' }}>
-                  <Search size={14} style={{ position: 'absolute', left: 18, top: '50%', transform: 'translateY(-50%)', color: 'var(--color-ink-muted)' }} />
-                  <input type="text" className={styles.searchBar} style={{ width: '100%', paddingLeft: 30 }} placeholder="Buscar por consecutivo o tercero..." value={padreBusqueda} onChange={(e) => setPadreBusqueda(e.target.value)} />
+              {padreSeleccionado ? (
+                <div className={`${v.otrosiContrato} ${v.otrosiContratoActivo}`}>
+                  <span />
+                  <span className={v.otrosiTexto}>
+                    <strong>{padreSeleccionado.consecutivo}</strong>
+                    <span>{padreSeleccionado.tercero?.razonSocial ?? '—'}</span>
+                  </span>
+                  <Button type="button" variant="secondary" onClick={() => setPadreSeleccionado(null)}>Cambiar</Button>
                 </div>
-                <div style={{ maxHeight: 220, overflowY: 'auto' }}>
-                  {cargandoPadres ? (
-                    <p className={styles.emptyState}>Cargando…</p>
-                  ) : padresFiltrados.length === 0 ? (
-                    <p className={styles.emptyState}>No hay contratos completados disponibles.</p>
-                  ) : (
-                    padresFiltrados.map((p) => (
-                      <div key={p.id} onClick={() => setPadreSeleccionado(p)} style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '8px 16px', cursor: 'pointer', borderBottom: '1px solid var(--color-border)' }}>
-                        <span style={{ fontFamily: 'monospace', fontWeight: 600, color: 'var(--color-primary)' }}>{p.consecutivo}</span>
-                        <span style={{ fontSize: 'var(--text-label-size)', color: 'var(--color-ink-muted)' }}>{p.tercero?.razonSocial ?? '—'}</span>
-                        <ChevronRight size={14} style={{ color: 'var(--color-ink-muted)' }} />
-                      </div>
-                    ))
-                  )}
-                </div>
-              </div>
-            )}
-            {errores.padreSeleccionado && <p style={{ color: 'var(--color-danger-ink)', fontSize: 'var(--text-data-size)', marginTop: 4 }}>{errores.padreSeleccionado}</p>}
-          </div>
+              ) : (
+                categoria && (
+                  <>
+                    <label className={v.otrosiBuscador}>
+                      <Search size={16} aria-hidden="true" />
+                      <input type="search" placeholder="Consecutivo o tercero" value={padreBusqueda} onChange={(e) => setPadreBusqueda(e.target.value)} aria-label="Buscar contrato" />
+                    </label>
+                    <div className={`${v.otrosiLista} ${h.listaContratos}`} role="radiogroup" aria-label="Contratos completados">
+                      {cargandoPadres ? (
+                        <p className={v.otrosiAyuda}>Cargando…</p>
+                      ) : padresFiltrados.length === 0 ? (
+                        <p className={v.otrosiAyuda}>No hay contratos completados que coincidan.</p>
+                      ) : (
+                        padresFiltrados.map((s) => (
+                          <label key={s.id} className={v.otrosiContrato} style={{ cursor: 'pointer' }}>
+                            <input type="radio" name="contrato" className={v.otrosiRadio} checked={false} onChange={() => setPadreSeleccionado(s)} />
+                            <span className={v.otrosiTexto}>
+                              <strong>{s.consecutivo}</strong>
+                              <span>{s.tercero?.razonSocial ?? '—'}</span>
+                            </span>
+                            <strong className={v.otrosiValor}>{s.valorFinal ? formatCurrency(s.valorFinal) : '—'}</strong>
+                          </label>
+                        ))
+                      )}
+                    </div>
+                  </>
+                )
+              )}
+              {errores.padreSeleccionado && <p className={h.error}>{errores.padreSeleccionado}</p>}
 
-          <Field label="Tipo de otrosí" required>
-            {(p) => (
-              <Select {...p} value={tipoOtrosi} onChange={(e) => setTipoOtrosi(e.target.value)}>
-                {TIPOS_OTROSI.map((t) => (
-                  <option key={t} value={t}>{TIPO_SOLICITUD_LABELS[t] ?? t}</option>
-                ))}
-              </Select>
-            )}
-          </Field>
-          <Field label="Número de otrosí" required error={errores.numeroOtrosi} helper="Ej. 4">
-            {(p) => <TextInput {...p} inputMode="numeric" value={numeroOtrosi} onChange={(e) => setNumeroOtrosi(e.target.value.replace(/\D/g, ''))} />}
-          </Field>
-          {tipoOtrosi === 'OTROSI_TIEMPO_CANTIDAD' && (
-            <Field label="Nuevo valor del contrato (COP)" required error={errores.valorFinal}>
-              {(p) => <TextInput {...p} inputMode="numeric" value={valorFinal} onChange={(e) => setValorFinal(e.target.value.replace(/\D/g, ''))} />}
-            </Field>
+              <Field label="Tipo de otrosí" required>
+                {(p) => (
+                  <Select {...p} value={tipoOtrosi} onChange={(e) => setTipoOtrosi(e.target.value)}>
+                    {TIPOS_OTROSI.map((t) => (
+                      <option key={t} value={t}>{TIPO_SOLICITUD_LABELS[t] ?? t}</option>
+                    ))}
+                  </Select>
+                )}
+              </Field>
+              <Field label="Número de otrosí" required error={errores.numeroOtrosi} helper="Ej. 4">
+                {(p) => <TextInput {...p} inputMode="numeric" value={numeroOtrosi} onChange={(e) => setNumeroOtrosi(e.target.value.replace(/\D/g, ''))} />}
+              </Field>
+              {tipoOtrosi === 'OTROSI_TIEMPO_CANTIDAD' && (
+                <Field label="Nuevo valor del contrato (COP)" required error={errores.valorFinal}>
+                  {(p) => <TextInput {...p} inputMode="numeric" value={formatearMiles(valorFinal)} onChange={(e) => setValorFinal(soloDigitos(e.target.value))} placeholder="Ej: 15.000.000" />}
+                </Field>
+              )}
+              {fechas}
+            </section>
           )}
-          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 'var(--space-md)' }}>
-            <Field label="Fecha de inicio" required error={errores.fechaInicio}>
-              {(p) => <TextInput {...p} type="date" value={fechaInicio} onChange={(e) => setFechaInicio(e.target.value)} />}
-            </Field>
-            <Field label="Fecha de fin" required error={errores.fechaFin}>
-              {(p) => <TextInput {...p} type="date" value={fechaFin} onChange={(e) => setFechaFin(e.target.value)} />}
-            </Field>
-          </div>
+        </div>
 
-          <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 'var(--space-sm)', borderTop: '1px solid var(--color-border)', paddingTop: 'var(--space-lg)' }}>
-            <Button type="button" variant="secondary" disabled={enviando} onClick={() => navigate(categoria ? `/solicitudes-${categoriaSlug(categoria)}` : '/')}>Cancelar</Button>
-            <Button type="submit" disabled={enviando}>{enviando ? 'Importando…' : 'Importar'}</Button>
-          </div>
-        </form>
-      )}
-    </div>
+        <aside className={v.estePaso} aria-label="Lo que falta">
+          <h2>Lo que falta</h2>
+          <ul>
+            {pendientes.map(([label, ok]) => (
+              <li key={label} className={ok ? v.estePasoOk : undefined}>
+                <span className={v.estePasoMarca}>{ok ? '✓' : '•'}</span>
+                <span>{label}</span>
+              </li>
+            ))}
+          </ul>
+          <p className={v.estePasoNota}>El registro queda como completado, sin pasar por las aprobaciones.</p>
+        </aside>
+      </div>
+
+      <div className={`${f.pie} ${v.otrosiPie}`}>
+        <Button type="button" variant="secondary" disabled={enviando} onClick={volver}>Cancelar</Button>
+        <span style={{ flex: 1 }} />
+        <Button type="submit" disabled={enviando}>{enviando ? 'Importando…' : 'Importar'}</Button>
+      </div>
+    </form>
   );
 }
